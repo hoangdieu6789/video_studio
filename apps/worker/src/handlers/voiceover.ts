@@ -23,6 +23,8 @@ export interface VoiceRequest {
   speed: number;
   /** Lower the clips' own sound under the voice. */
   duck: boolean;
+  /** Repeat the clips when the voice is longer than them (idea -> video). */
+  extendVideo?: boolean;
 }
 
 /** A cloned voice that finished processing, as a Voice. */
@@ -80,6 +82,6 @@ export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promi
   // Whisper gives the timings; the script gives the spelling.
   const words = scriptWords(await ctx.transcribe(out, req.lang), req.text);
   ctx.store.transcripts.save({ assetId: asset.id, lang: req.lang, model: 'voice', words });
-  const timeline = applyVoiceover(row.timeline, { assetId: asset.id, durationMs, words, lang: req.lang, duckVideo: req.duck ? DUCK_VOLUME : null });
+  const timeline = applyVoiceover(row.timeline, { assetId: asset.id, durationMs, words, lang: req.lang, duckVideo: req.duck ? DUCK_VOLUME : null, extendVideo: req.extendVideo });
   return { assetId: asset.id, durationMs, timeline };
 }

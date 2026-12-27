@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
+import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, Sparkles, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
 import { goalProgress, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
 import { StatusPanel } from '@/components/StatusPanel';
@@ -72,8 +72,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <Link href="/library" className="btn-ghost">
               <Upload size={16} aria-hidden /> {t('dash.quick.import')}
             </Link>
-            <Link href="/library" className="btn-primary">
+            <Link href="/library" className="btn-ghost">
               <Plus size={16} aria-hidden /> {t('dash.quick.new')}
+            </Link>
+            <Link href="/create" className="btn-primary">
+              <Sparkles size={16} aria-hidden /> {t('nav.create')}
             </Link>
           </>
         }

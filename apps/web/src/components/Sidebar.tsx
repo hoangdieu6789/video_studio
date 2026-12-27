@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Clapperboard, FolderOpen, Images, LayoutDashboard, Languages, Send, Settings } from 'lucide-react';
+import { Clapperboard, FolderOpen, Images, Languages, LayoutDashboard, Send, Settings, Sparkles } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { LOCALE_COOKIE } from '@/lib/i18n/translate';
 import type { MessageKey } from '@/lib/i18n/en';
 
 const NAV: { href: string; key: MessageKey; icon: typeof LayoutDashboard; soon?: boolean }[] = [
   { href: '/', key: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/create', key: 'nav.create', icon: Sparkles },
   { href: '/library', key: 'nav.library', icon: Images },
   { href: '/projects', key: 'nav.projects', icon: FolderOpen },
   { href: '/publish', key: 'nav.publish', icon: Send },

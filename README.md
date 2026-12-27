@@ -5,7 +5,7 @@ vertical videos (TikTok, YouTube Shorts, Reels) with style presets, hook text an
 captions, in English and Vietnamese. Everything runs on your Mac; footage never leaves it unless
 you publish it.
 
-Status: **M4 (publish + stats)**. Import, captions, AI variants, chat editing, export, publishing
+Status: **M5 (idea to video, voices, music)**. Import, captions, AI variants, chat editing, export, publishing
 and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (see `docs/plan.md`).
 
 ## What works now
@@ -20,6 +20,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   word in 4 styles (karaoke, pop, minimal, news). Fix wrong words in the transcript editor; change
   position and words per screen. About 3 s for a 44 s clip on an M5 Pro.
 - **Cut pauses**: removes silences longer than 0.7 s using the word timings (44 s clip -> 31 s).
+- **Idea to video**: write an idea, pick a length, style and voice. Claude Code looks at your clips,
+  writes the voice-over and picks matching parts; the app builds the project, adds the voice and
+  captions (clips repeat if the voice is longer). About 40 s for a 30 s video. Needs `claude auth login`.
 - **Make variants**: one click makes 2-5 versions of a project (funny, dramatic, story, security cam…),
   shown side by side. Claude Code plans them from frames + speech when it is logged in; otherwise
   simple local rules are used and the page says so.
