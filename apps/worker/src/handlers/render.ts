@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { dataPaths, Store } from '@vs/core';
-import { assetUrl, buildRenderProps, type AssetSource, type RenderProps } from '@vs/remotion';
+import { thumbArgs, type dataPaths, type Store } from '@vs/core';
+import { assetUrl, buildRenderProps, type AssetSource, type RenderProps } from '@vs/remotion/node';
 import { framesToMs, projectDurationFrames } from '@vs/timeline';
 
 export interface Renderer {
@@ -14,6 +14,8 @@ export interface RenderContext {
   renderer: Renderer;
   /** Base URL of the web app, which serves original media to Remotion. */
   baseUrl: string;
+  /** When set, a cover image (<export>.jpg) is made from the first frame. */
+  ffmpeg?: (args: string[]) => Promise<unknown>;
 }
 
 const slug = (s: string) =>
@@ -43,6 +45,7 @@ export async function renderProject(ctx: RenderContext, projectId: string, onPro
   const output = path.join(ctx.paths.renders, `${slug(project.name)}-${stamp}.mp4`);
   fs.mkdirSync(ctx.paths.renders, { recursive: true });
   await ctx.renderer.render({ inputProps, output, onProgress });
+  if (ctx.ffmpeg) await ctx.ffmpeg(thumbArgs(output, output.replace(/\.mp4$/, '.jpg'), 0)).catch(() => {});
   const sizeBytes = fs.statSync(output).size;
   const durationMs = framesToMs(projectDurationFrames(project), project.fps);
   const render = ctx.store.renders.add({ projectId, path: output, durationMs, sizeBytes, style: project.style });

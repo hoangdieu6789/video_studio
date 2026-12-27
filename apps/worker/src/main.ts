@@ -1,11 +1,13 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { dataPaths, findBinary, loadConfig, openStore, probe, run } from '@vs/core';
+import { dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, probe, run } from '@vs/core';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
 
+loadWorkspaceEnv();
 const config = loadConfig();
 const paths = dataPaths(config.dataDir);
 const store = openStore(paths.db);
@@ -31,12 +33,18 @@ const handlers = {
   ingest: async (job: { payload: Record<string, unknown> }) =>
     ingestAsset({ store, paths, ffmpeg: (args) => run(ffmpegBin, args), probe: (f) => probe(ffprobeBin, f) }, String(job.payload.assetId)),
   render: async (job: { payload: Record<string, unknown> }, progress: (p: number) => void) =>
-    renderProject({ store, paths, renderer, baseUrl: config.internalUrl }, String(job.payload.projectId), progress),
+    renderProject({ store, paths, renderer, baseUrl: config.internalUrl, ffmpeg: (args) => run(ffmpegBin, args) }, String(job.payload.projectId), progress),
 };
 
 const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
+
+// The web app shows "worker running" while this file is fresh.
+const heartbeat = path.join(config.dataDir, 'worker.heartbeat');
+const beat = () => fs.writeFileSync(heartbeat, new Date().toISOString());
+beat();
+setInterval(beat, 5000).unref();
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const)
   process.on(sig, () => {

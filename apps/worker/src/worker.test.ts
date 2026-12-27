@@ -92,6 +92,21 @@ describe('renderProject', () => {
     expect(r.path).toBe(seen.output);
   });
 
+  it('makes a cover thumbnail next to the export when ffmpeg is given', async () => {
+    const a = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/src/a.mov' });
+    store.assets.update(a.id, { status: 'ready', durationMs: 2000 });
+    const p = store.projects.create('Dad', (id) => createProject({ id, name: 'Dad', assets: [{ id: a.id, kind: 'video', durationMs: 2000 }] }));
+    const renderer: Renderer = {
+      async render({ output }) {
+        fs.mkdirSync(path.dirname(output), { recursive: true });
+        fs.writeFileSync(output, 'video');
+      },
+    };
+    const f = fakeFfmpeg();
+    const r = await renderProject({ store, paths, renderer, baseUrl: 'http://x', ffmpeg: f.ffmpeg }, p.id, () => {});
+    expect(f.calls[0]![f.calls[0]!.length - 1]).toBe(r.path.replace(/\.mp4$/, '.jpg'));
+  });
+
   it('refuses to render while a used asset is still importing', async () => {
     const a = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/src/a.mov' });
     const p = store.projects.create('x', (id) => createProject({ id, name: 'x', assets: [{ id: a.id, kind: 'video', durationMs: 1000 }] }));

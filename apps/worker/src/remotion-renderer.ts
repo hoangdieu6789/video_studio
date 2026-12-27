@@ -2,7 +2,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
-import { COMPOSITION_ID } from '@vs/remotion';
+import { COMPOSITION_ID } from '@vs/remotion/node';
 import type { Renderer } from './handlers/render.ts';
 
 /** Real renderer: bundles the Remotion project once, then renders with VideoToolbox on macOS. */
