@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VOICES, voicesFor, findVoice, voiceJoinArgs, vieneuRequest, parseVieneuReply } from './voices.ts';
+import { VOICES, voicesFor, findVoice, voiceJoinArgs, vieneuRequest, parseVieneuReply, customVoice, cloneRefArgs, CLONE_PROMPTS } from './voices.ts';
 
 describe('voice catalog', () => {
   it('has Vietnamese (VieNeu) and English (Kokoro + VieNeu) voices with unique ids', () => {
@@ -43,5 +43,40 @@ describe('VieNeu sidecar protocol', () => {
     expect(vieneuRequest({ id: 'r1', text: 'Xin chào', voice: 'Trúc Ly', out: '/t/0.wav' })).toBe('{"id":"r1","text":"Xin chào","voice":"Trúc Ly","out":"/t/0.wav"}\n');
     expect(parseVieneuReply('{"id":"r1","ok":true,"seconds":1.5}')).toEqual({ id: 'r1', ok: true, seconds: 1.5 });
     expect(parseVieneuReply('loading model...')).toBeNull();
+  });
+});
+
+describe('custom voices', () => {
+  const row = { id: 'abc', name: 'Giọng của tôi', gender: 'male' as const, status: 'ready' as const, refPath: '/refs/abc.wav', previewPath: null, error: null, createdAt: 'x' };
+  it('turns a cloned voice into a VieNeu voice with a reference clip, for both languages', () => {
+    expect(customVoice(row)).toMatchObject({ id: 'custom:abc', engine: 'vieneu', engineVoice: 'custom:abc', refAudio: '/refs/abc.wav', langs: ['vi', 'en'], custom: true });
+  });
+  it('sends the reference clip to the sidecar', () => {
+    expect(vieneuRequest({ id: 'r', text: 'x', voice: 'custom:abc', out: '/o.wav', refAudio: '/refs/abc.wav' })).toContain('"ref_audio":"/refs/abc.wav"');
+  });
+  it('cleans a recording into a short, level mono WAV (max 15 s)', () => {
+    const a = cloneRefArgs('/in.webm', '/out.wav');
+    expect(a[a.indexOf('-af') + 1]).toContain('loudnorm');
+    expect(a).toEqual(expect.arrayContaining(['-t', '15', '-ac', '1']));
+    expect(a.at(-1)).toBe('/out.wav');
+  });
+  it('gives a sentence to read aloud in each language', () => {
+    expect(CLONE_PROMPTS.vi.length).toBeGreaterThan(40);
+    expect(CLONE_PROMPTS.en.length).toBeGreaterThan(40);
+  });
+});
+
+describe('ffmpeg filters', () => {
+  // Remotion's bundled ffmpeg (used when the Mac has no ffmpeg) has only some filters:
+  // no highpass, no silenceremove, no fps.
+  const REMOTION_FILTERS = new Set(['aformat', 'amix', 'anull', 'apad', 'aresample', 'atempo', 'loudnorm', 'volume', 'concat']);
+  const used = (args: string[], flag: string) =>
+    args[args.indexOf(flag) + 1]!
+      .split(/[;,]/)
+      .map((f) => f.replace(/\[[^\]]*\]/g, '').split('=')[0]!.trim())
+      .filter(Boolean);
+  it('voice-over and clone filters all exist in Remotion ffmpeg', () => {
+    for (const f of used(voiceJoinArgs(['/a.wav', '/b.wav'], '/o.wav', { speed: 1.2, gapMs: 100 }), '-filter_complex')) expect(REMOTION_FILTERS).toContain(f);
+    for (const f of used(cloneRefArgs('/in.webm', '/o.wav'), '-af')) expect(REMOTION_FILTERS).toContain(f);
   });
 });

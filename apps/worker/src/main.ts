@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { audioWavArgs, chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs } from '@vs/core';
+import { audioWavArgs, chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs, type Voice } from '@vs/core';
 import { parseWhisperJson } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
@@ -10,6 +10,7 @@ import { planVariants } from './handlers/plan.ts';
 import { chatEdit } from './handlers/chat.ts';
 import { duePublishJobs, publishPost, syncStats } from './handlers/publish.ts';
 import { makeVoiceover } from './handlers/voiceover.ts';
+import { cloneVoice } from './handlers/voiceclone.ts';
 import { KokoroEngine, VieneuSidecar } from './tts.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
@@ -62,7 +63,17 @@ async function voiceWords(wav: string, lang: 'vi' | 'en') {
   }
 }
 
+const voiceEngines = {
+  vieneu: (t: string, v: Voice, o: string) => vieneu.synthesize(t, v.engineVoice, o, v.refAudio),
+  kokoro: (t: string, v: Voice, o: string) => kokoro.synthesize(t, v.engineVoice, o),
+};
+
 const handlers = {
+  voiceclone: async (job: { payload: Record<string, unknown> }) =>
+    cloneVoice(
+      { store, paths, ffmpeg: (args) => run(ffmpegBin, args), durationMs: async (f) => (await probe(ffprobeBin, f)).durationMs ?? 0, engines: voiceEngines },
+      String(job.payload.voiceId),
+    ),
   voiceover: async (job: { payload: Record<string, unknown> }) =>
     makeVoiceover(
       {
@@ -71,7 +82,7 @@ const handlers = {
         ffmpeg: (args) => run(ffmpegBin, args),
         durationMs: async (f) => (await probe(ffprobeBin, f)).durationMs ?? 0,
         transcribe: voiceWords,
-        engines: { vieneu: (t, v, o) => vieneu.synthesize(t, v, o), kokoro: (t, v, o) => kokoro.synthesize(t, v, o) },
+        engines: voiceEngines,
       },
       {
         projectId: String(job.payload.projectId),
@@ -121,7 +132,7 @@ const handlers = {
 const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
-startLane(store, 'gpu', ['transcribe', 'voiceover'], handlers, { signal: ac.signal });
+startLane(store, 'gpu', ['transcribe', 'voiceover', 'voiceclone'], handlers, { signal: ac.signal });
 startLane(store, 'ai', ['plan', 'chat'], handlers, { signal: ac.signal });
 startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
 

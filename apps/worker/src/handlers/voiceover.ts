@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { findVoice, voiceJoinArgs, type dataPaths, type Store, type VoiceEngine } from '@vs/core';
+import { customVoice, findVoice, voiceJoinArgs, type dataPaths, type Store, type Voice, type VoiceEngine } from '@vs/core';
 import { applyVoiceover, scriptWords, splitScript, type CaptionWord, type Project } from '@vs/timeline';
 
 export interface VoiceContext {
@@ -12,7 +12,7 @@ export interface VoiceContext {
   /** Word timings of the generated voice (whisper), used for captions. */
   transcribe: (wav: string, lang: 'vi' | 'en') => Promise<CaptionWord[]>;
   /** Text -> WAV file, per engine. */
-  engines: Record<VoiceEngine, (text: string, voice: string, out: string) => Promise<void>>;
+  engines: Record<VoiceEngine, (text: string, voice: Voice, out: string) => Promise<void>>;
 }
 
 export interface VoiceRequest {
@@ -25,6 +25,13 @@ export interface VoiceRequest {
   duck: boolean;
 }
 
+/** A cloned voice that finished processing, as a Voice. */
+function clonedVoice(store: Store, voiceId: string): Voice | null {
+  if (!voiceId.startsWith('custom:')) return null;
+  const row = store.voices.get(voiceId.slice('custom:'.length));
+  return row?.status === 'ready' ? customVoice(row) : null;
+}
+
 const LANG_NAME = { vi: 'Vietnamese', en: 'English' } as const;
 const DUCK_VOLUME = 0.2;
 
@@ -34,7 +41,7 @@ const DUCK_VOLUME = 0.2;
  * not changed here.
  */
 export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promise<{ assetId: string; durationMs: number; timeline: Project }> {
-  const voice = findVoice(req.voiceId);
+  const voice = findVoice(req.voiceId) ?? clonedVoice(ctx.store, req.voiceId);
   if (!voice) throw new Error(`unknown voice ${req.voiceId}`);
   if (!voice.langs.includes(req.lang)) throw new Error(`${voice.name} does not speak ${LANG_NAME[req.lang]}`);
   const chunks = splitScript(req.text, 220);
@@ -50,7 +57,7 @@ export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promi
     for (const [i, text] of chunks.entries()) {
       const part = path.join(ctx.paths.voice, `${asset.id}.part${i}.wav`);
       try {
-        await ctx.engines[voice.engine](text, voice.engineVoice, part);
+        await ctx.engines[voice.engine](text, voice, part);
       } catch (e) {
         if (voice.engine === 'vieneu' && (e as NodeJS.ErrnoException).code === 'ENOENT') {
           throw new Error('VieNeu-TTS is not installed. Run `scripts/setup-voices.sh` once, then try again.');

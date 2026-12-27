@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Mic, ShieldAlert, Trash2, TriangleAlert } from 'lucide-react';
+import { Loader2, Mic, ShieldAlert, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import type { Job, Voice } from '@vs/core';
 import { getVoiceover, removeVoiceover, type Project } from '@vs/timeline';
 import { useT } from '@/lib/i18n/client';
+import { CloneVoiceDialog } from './CloneVoiceDialog';
 
 interface VoiceList {
   vi: Voice[];
@@ -25,13 +26,15 @@ export function VoicePanel({ project, change, jobs, beforeSend }: { project: Pro
   const [duck, setDuck] = useState(true);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cloning, setCloning] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     fetch('/api/voices')
       .then((r) => r.json())
       .then(setList)
       .catch(() => {});
-  }, []);
+  }, [reload]);
 
   const voices = useMemo(() => list?.[lang] ?? [], [list, lang]);
   const chosen = voices.find((v) => v.id === voiceId) ?? voices[0];
@@ -65,8 +68,16 @@ export function VoicePanel({ project, change, jobs, beforeSend }: { project: Pro
     else setError(data.error);
   }
 
+  async function deleteCustom(id: string) {
+    await fetch(`/api/voices/custom/${id.slice('custom:'.length)}`, { method: 'DELETE' });
+    setVoiceId('');
+    setReload((n) => n + 1);
+  }
+
   const label = (v: Voice) =>
-    [v.name, t(`voice.gender.${v.gender}`), v.engine === 'vieneu' ? t(`voice.accent.${v.accent as 'north'}`) : v.accent, t(`voice.style.${v.style}`)].join(' · ');
+    v.custom
+      ? `${v.name} · ${t('voice.gender.' + v.gender as 'voice.gender.male')}`
+      : [v.name, t(`voice.gender.${v.gender}`), v.engine === 'vieneu' ? t(`voice.accent.${v.accent as 'north'}`) : v.accent, t(`voice.style.${v.style}`)].join(' · ');
   const field = 'mt-1 block w-full rounded-lg border border-line bg-card px-2 py-2 text-sm outline-none focus:border-primary';
 
   return (
@@ -115,6 +126,15 @@ export function VoicePanel({ project, change, jobs, beforeSend }: { project: Pro
         <label className="min-w-0 text-sm">
           {t('voice.voice')}
           <select value={chosen?.id ?? ''} onChange={(e) => setVoiceId(e.target.value)} className={field}>
+            {voices.some((v) => v.custom) ? (
+              <optgroup label={t('clone.yours')}>
+                {voices.filter((v) => v.custom).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {label(v)}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
             <optgroup label={t('voice.recommended')}>
               {voices.filter((v) => v.recommended).map((v) => (
                 <option key={v.id} value={v.id}>
@@ -132,6 +152,28 @@ export function VoicePanel({ project, change, jobs, beforeSend }: { project: Pro
           </select>
         </label>
       </div>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline" onClick={() => setCloning(true)}>
+          <UserRound size={12} aria-hidden /> {t('clone.button')}
+        </button>
+        {chosen?.custom ? (
+          <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted hover:text-danger" onClick={() => void deleteCustom(chosen.id)}>
+            <Trash2 size={12} aria-hidden /> {t('clone.delete')}
+          </button>
+        ) : null}
+      </div>
+      {cloning ? (
+        <CloneVoiceDialog
+          lang={lang}
+          jobs={jobs}
+          onClose={() => setCloning(false)}
+          onReady={(id) => {
+            setCloning(false);
+            setVoiceId(id);
+            setReload((n) => n + 1);
+          }}
+        />
+      ) : null}
       <label className="block text-sm">
         {t('voice.speed', { n: speed.toFixed(2) })}
         <input type="range" min={0.8} max={1.3} step={0.05} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="mt-1 w-full accent-[var(--color-primary)]" />

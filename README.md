@@ -31,6 +31,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   for English (9 voices). Both are Apache-2.0, so monetized videos are fine. Captions follow the voice
   (your spelling, whisper timings); the clips' own sound is lowered; the AI voice label is turned on.
   About 1-3 s for a 7 s voice-over after the first load.
+- **Clone my voice**: record 8-15 s in the browser (or upload a file), tick the consent box, and
+  VieNeu-TTS makes a voice from it in about 10 s. The cloned voice reads Vietnamese and English, stays
+  on this Mac, and can be deleted. Only clone your own voice or one you have permission to use.
 - **Publish**: YouTube Shorts upload through the official API (with the AI label and scheduling).
   TikTok, Instagram and Facebook: the app makes the caption and opens the upload page; you post and
   click "I posted it" (TikTok's API only allows private posts for personal tools).

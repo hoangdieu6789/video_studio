@@ -77,7 +77,7 @@ export class VieneuSidecar {
     return this.ready;
   }
 
-  async synthesize(text: string, voice: string, out: string): Promise<void> {
+  async synthesize(text: string, voice: string, out: string, refAudio?: string): Promise<void> {
     await this.start();
     if (this.idle) clearTimeout(this.idle);
     const id = randomUUID();
@@ -87,7 +87,7 @@ export class VieneuSidecar {
         reject(new Error('VieNeu took too long for one sentence'));
       }, REQUEST_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
-      this.child!.stdin.write(vieneuRequest({ id, text, voice, out }));
+      this.child!.stdin.write(vieneuRequest({ id, text, voice, out, refAudio }));
     });
     this.idle = setTimeout(() => this.stop(), IDLE_MS);
     this.idle.unref();

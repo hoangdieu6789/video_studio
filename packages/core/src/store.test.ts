@@ -155,3 +155,16 @@ describe('asset origin', () => {
     expect(store.assets.get(voice.id)?.origin).toBe('voice');
   });
 });
+
+describe('custom voices', () => {
+  it('creates a cloned voice as processing, then marks it ready with a preview', () => {
+    const v = store.voices.create({ name: 'Giọng của tôi', gender: 'male', refPath: (id) => `/data/voice/refs/${id}.webm` });
+    expect(v).toMatchObject({ name: 'Giọng của tôi', gender: 'male', status: 'processing', previewPath: null });
+    expect(v.refPath).toBe(`/data/voice/refs/${v.id}.webm`);
+    store.voices.update(v.id, { status: 'ready', refPath: '/data/voice/refs/x.wav', previewPath: '/p.wav', error: null });
+    expect(store.voices.get(v.id)).toMatchObject({ status: 'ready', refPath: '/data/voice/refs/x.wav', previewPath: '/p.wav' });
+    expect(store.voices.list().map((x) => x.id)).toEqual([v.id]);
+    store.voices.remove(v.id);
+    expect(store.voices.get(v.id)).toBeNull();
+  });
+});
