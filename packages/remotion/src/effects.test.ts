@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '@vs/timeline';
-import { visualTransform, transitionStyle, gradeFor, coverObjectPosition } from './effects.ts';
+import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume } from './effects.ts';
 
 const item = (effects: VideoItem['effects'], durationFrames = 60): VideoItem => ({
   id: 'i',
@@ -77,5 +77,28 @@ describe('coverObjectPosition', () => {
   it('maps focusX to a CSS object-position', () => {
     expect(coverObjectPosition(0.5)).toBe('50% 50%');
     expect(coverObjectPosition(0)).toBe('0% 50%');
+  });
+});
+
+describe('audioVolume', () => {
+  const music = { id: 'music', type: 'audio' as const, assetId: 'm', startFrame: 0, durationFrames: 300, trimInFrame: 0, volume: 0.4, loop: true, fadeInFrames: 15, fadeOutFrames: 45, duckUnderSpeech: true, credit: '' };
+  const speech: [number, number][] = [[100, 160]];
+
+  it('fades in from silence and out to silence', () => {
+    expect(audioVolume(music, 0, speech)).toBe(0);
+    expect(audioVolume(music, 15, speech)).toBeCloseTo(0.4);
+    expect(audioVolume(music, 299, speech)).toBeLessThan(0.02);
+  });
+  it('dips to ~25% while someone speaks, with short ramps around the speech', () => {
+    expect(audioVolume(music, 50, speech)).toBeCloseTo(0.4);
+    expect(audioVolume(music, 130, speech)).toBeCloseTo(0.1);
+    const ramp = audioVolume(music, 96, speech);
+    expect(ramp).toBeGreaterThan(0.1);
+    expect(ramp).toBeLessThan(0.4);
+    expect(audioVolume(music, 175, speech)).toBeCloseTo(0.4);
+  });
+  it('ignores speech when ducking is off, and plain audio keeps its volume', () => {
+    expect(audioVolume({ ...music, duckUnderSpeech: false }, 130, speech)).toBeCloseTo(0.4);
+    expect(audioVolume({ ...music, fadeInFrames: 0, fadeOutFrames: 0, duckUnderSpeech: false, volume: 1 }, 0, speech)).toBe(1);
   });
 });

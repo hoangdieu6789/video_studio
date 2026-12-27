@@ -8,3 +8,4 @@ export * from './editing.ts';
 export * from './transcript.ts';
 export * from './plan.ts';
 export * from './voiceover.ts';
+export * from './music.ts';

@@ -1,4 +1,4 @@
-import type { AudioItem, CaptionWord, Project } from './schema.ts';
+import { audioDefaults, type AudioItem, type CaptionWord, type Project } from './schema.ts';
 import { STYLE_PRESETS } from './presets.ts';
 
 /** The voice-over lives on its own audio track so it can be replaced or removed in one step. */
@@ -35,7 +35,7 @@ export function applyVoiceover(project: Project, v: VoiceoverInput): Project {
   const durationFrames = videoEnd > 0 ? Math.min(voiceFrames, videoEnd) : voiceFrames;
   const endMs = (durationFrames / fps) * 1000;
   const words = v.words.filter((w) => w.startMs < endMs).map((w) => ({ ...w, endMs: Math.min(w.endMs, endMs) }));
-  const item: AudioItem = { id: 'vo', type: 'audio', assetId: v.assetId, startFrame: 0, durationFrames, trimInFrame: 0, volume: 1 };
+  const item: AudioItem = { ...audioDefaults, id: 'vo', type: 'audio', assetId: v.assetId, startFrame: 0, durationFrames };
   const base = removeVoiceover(project, { keepLabel: true, keepVolume: v.duckVideo === null });
   const tracks = v.duckVideo === null ? base.tracks : setVideoVolume(base, v.duckVideo);
   const prev = project.captions;

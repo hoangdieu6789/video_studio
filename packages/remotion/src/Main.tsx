@@ -1,11 +1,11 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
-import type { Project, TextItem, VisualItem } from '@vs/timeline';
+import { speechFrames, type Project, type TextItem, type VisualItem } from '@vs/timeline';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import '@fontsource/be-vietnam-pro/900.css';
 import '@fontsource/roboto-mono/500.css';
-import { coverObjectPosition, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
+import { audioVolume, coverObjectPosition, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
 import { Captions } from './Captions.tsx';
 import { SecurityOverlay, Vignette } from './overlays.tsx';
 import type { RenderProps } from './props.ts';
@@ -81,6 +81,7 @@ export function Main({ project, assets }: RenderProps) {
   const visualTracks = project.tracks.filter((t) => t.kind === 'video');
   const overlayTracks = project.tracks.filter((t) => t.kind === 'overlay');
   const audioTracks = project.tracks.filter((t) => t.kind === 'audio');
+  const speech = speechFrames(project);
   return (
     <AbsoluteFill style={{ backgroundColor: 'black', fontFamily: FONT }}>
       <AbsoluteFill style={{ filter: grade.filter === 'none' ? undefined : grade.filter }}>
@@ -110,7 +111,7 @@ export function Main({ project, assets }: RenderProps) {
           // The editor may show a new voice-over a moment before its asset list updates.
           i.type === 'audio' && assets[i.assetId] ? (
             <Sequence key={i.id} from={i.startFrame} durationInFrames={i.durationFrames} name={i.id}>
-              <Audio src={assets[i.assetId]!.url} trimBefore={i.trimInFrame} volume={i.volume} />
+              <Audio src={assets[i.assetId]!.url} trimBefore={i.trimInFrame} loop={i.loop} volume={(f) => audioVolume(i, f, speech)} />
             </Sequence>
           ) : null,
         ),
