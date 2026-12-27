@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, probe, run } from '@vs/core';
+import { chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude } from '@vs/core';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
 import { transcribeAsset } from './handlers/transcribe.ts';
+import { planVariants } from './handlers/plan.ts';
+import { chatEdit } from './handlers/chat.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
 
@@ -30,7 +32,29 @@ console.log(`[worker] data: ${config.dataDir}`);
 console.log(`[worker] ffmpeg: ${ffmpegBin}`);
 console.log(`[worker] render concurrency: ${config.renderConcurrency}${requeued ? `, requeued ${requeued} job(s)` : ''}`);
 
+/** Ask the user's own logged-in Claude Code CLI for JSON matching `schema`. */
+async function askClaude(prompt: string, schema: Record<string, unknown>, cwd: string, maxTurns: number) {
+  fs.mkdirSync(cwd, { recursive: true });
+  const out = await runClaude(config.claudeCli, claudeArgs({ schema, maxTurns }), prompt, cwd);
+  return parseClaudeOutput(out).data;
+}
+
 const handlers = {
+  plan: async (job: { payload: Record<string, unknown> }) =>
+    planVariants(
+      { store, paths, ffmpeg: (args) => run(ffmpegBin, args), claude: (prompt, cwd) => askClaude(prompt, planJsonSchema(), cwd, 12) },
+      {
+        projectId: String(job.payload.projectId),
+        brief: String(job.payload.brief ?? ''),
+        count: Number(job.payload.count ?? 4),
+        lang: job.payload.lang === 'en' ? 'en' : 'vi',
+      },
+    ),
+  chat: async (job: { payload: Record<string, unknown> }) =>
+    chatEdit(
+      { store, claude: (prompt) => askClaude(prompt, chatJsonSchema(), path.join(paths.ai, String(job.payload.projectId)), 4) },
+      { projectId: String(job.payload.projectId), message: String(job.payload.message ?? '') },
+    ),
   ingest: async (job: { payload: Record<string, unknown> }) =>
     ingestAsset({ store, paths, ffmpeg: (args) => run(ffmpegBin, args), probe: (f) => probe(ffprobeBin, f) }, String(job.payload.assetId)),
   transcribe: async (job: { payload: Record<string, unknown> }) =>
@@ -54,6 +78,7 @@ const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
 startLane(store, 'gpu', ['transcribe'], handlers, { signal: ac.signal });
+startLane(store, 'ai', ['plan', 'chat'], handlers, { signal: ac.signal });
 
 // The web app shows "worker running" while this file is fresh.
 const heartbeat = path.join(config.dataDir, 'worker.heartbeat');

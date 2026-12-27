@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { dataPaths, openStore, type MediaInfo, type Store } from '@vs/core';
+import { ClaudeLoginError, dataPaths, openStore, type MediaInfo, type Store } from '@vs/core';
 import { applyStylePreset, createProject } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject, type Renderer } from './handlers/render.ts';
 import { tick } from './runner.ts';
 import { transcribeAsset } from './handlers/transcribe.ts';
+import { planVariants } from './handlers/plan.ts';
+import { chatEdit } from './handlers/chat.ts';
 
 let dir: string;
 let store: Store;
@@ -173,5 +175,77 @@ describe('transcribeAsset', () => {
     await transcribeAsset({ store, paths, ffmpeg: fakeFfmpeg().ffmpeg, whisper: async () => { ran = true; }, model: '/m.bin', vadModel: null }, a.id, 'vi');
     expect(ran).toBe(false);
     expect(store.transcripts.get(a.id)?.words).toEqual([]);
+  });
+});
+
+describe('planVariants', () => {
+  function setup() {
+    const a = store.assets.create({ name: 'dad.mov', kind: 'video', originalPath: '/src/dad.mov' });
+    store.assets.update(a.id, { status: 'ready', durationMs: 20_000, proxyPath: '/p/dad.mp4', hasAudio: true });
+    store.transcripts.save({ assetId: a.id, lang: 'vi', model: 'm', words: [{ text: 'Bố', startMs: 1000, endMs: 1300 }, { text: 'ơi!', startMs: 1300, endMs: 1600 }] });
+    const p = store.projects.create('Dad', (id) => createProject({ id, name: 'Dad', assets: [{ id: a.id, kind: 'video', durationMs: 20_000 }] }));
+    return { a, p };
+  }
+
+  it('falls back to local rules when Claude is logged out, and says so', async () => {
+    const { p } = setup();
+    const r = await planVariants(
+      { store, paths, ffmpeg: fakeFfmpeg().ffmpeg, claude: async () => { throw new ClaudeLoginError(); } },
+      { projectId: p.id, brief: '', count: 3, lang: 'vi' },
+    );
+    expect(r.planner).toBe('local');
+    expect(r.warning).toBe('claude_login');
+    expect(r.variantIds.length).toBe(3);
+    const v = store.projects.get(r.variantIds[0]!)!;
+    expect(v.variantOf).toBe(p.id);
+    expect(v.timeline.captions?.lang).toBe('vi');
+    expect(store.projects.variants(p.id).length).toBe(3);
+  });
+
+  it('uses Claude plans, shows it frames, and skips invalid plans', async () => {
+    const { a, p } = setup();
+    let prompt = '';
+    const f = fakeFfmpeg();
+    const r = await planVariants(
+      {
+        store,
+        paths,
+        ffmpeg: f.ffmpeg,
+        claude: async (pr) => {
+          prompt = pr;
+          return {
+            plans: [
+              { title: 'Bố ơi', hook: 'Xem đến cuối', style: 'funny', segments: [{ assetId: a.id, startMs: 500, endMs: 4000, effect: 'zoomPunch' }] },
+              { title: 'bad', hook: '', style: 'funny', segments: [{ assetId: 'nope', startMs: 0, endMs: 1000 }] },
+            ],
+          };
+        },
+      },
+      { projectId: p.id, brief: 'funny', count: 2, lang: 'vi' },
+    );
+    expect(r.planner).toBe('claude');
+    expect(r.variantIds.length).toBe(1);
+    expect(store.projects.get(r.variantIds[0]!)!.name).toBe('Bố ơi');
+    expect(prompt).toMatch(/frames\//);
+    expect(f.calls.length).toBeGreaterThan(0);
+  });
+});
+
+describe('chatEdit', () => {
+  it('applies the ops Claude returns and stores the conversation', async () => {
+    const a = store.assets.create({ name: 'dad.mov', kind: 'video', originalPath: '/src/dad.mov' });
+    const p = store.projects.create('Dad', (id) => createProject({ id, name: 'Dad', assets: [{ id: a.id, kind: 'video', durationMs: 5000 }] }));
+    const r = await chatEdit(
+      { store, claude: async () => ({ reply: 'Đã đổi sang kịch tính.', ops: [{ op: 'setStyle', style: 'dramatic' }] }) },
+      { projectId: p.id, message: 'làm kịch tính hơn' },
+    );
+    expect(r.reply).toBe('Đã đổi sang kịch tính.');
+    expect((r.timeline as { style: string }).style).toBe('dramatic');
+    expect(store.chat.list(p.id).map((m) => m.role)).toEqual(['user', 'assistant']);
+  });
+
+  it('fails clearly on bad ops', async () => {
+    const p = store.projects.create('x', (id) => createProject({ id, name: 'x', assets: [] }));
+    await expect(chatEdit({ store, claude: async () => ({ reply: 'ok', ops: [{ op: 'removeItem', itemId: 'nope' }] }) }, { projectId: p.id, message: 'x' })).rejects.toThrow(/no item/);
   });
 });
