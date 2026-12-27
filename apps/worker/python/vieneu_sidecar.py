@@ -42,7 +42,19 @@ def main():
             req = json.loads(line)
             req_id = req.get("id")
             name = req.get("voice") or None
-            if name and name not in voices:
+            ref_audio = req.get("ref_audio")
+            if ref_audio:
+                # Cloned voice: enroll the reference clip once per file (re-enroll if it changed).
+                key = (ref_audio, os.path.getmtime(ref_audio))
+                if voices.get(("ref", name)) != key:
+                    sys.stdout = sys.stderr
+                    try:
+                        tts.add_voice(name, ref_audio)
+                    finally:
+                        sys.stdout = real_stdout
+                    voices[("ref", name)] = key
+                voices[name] = name
+            elif name and name not in voices:
                 voices[name] = tts.get_preset_voice(name)
             start = time.time()
             sys.stdout = sys.stderr
