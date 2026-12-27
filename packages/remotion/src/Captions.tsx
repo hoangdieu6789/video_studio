@@ -96,7 +96,7 @@ export function Captions({ captions }: { captions: CaptionTrack }) {
     case 'minimal':
       return (
         <AbsoluteFill>
-          <div style={{ ...wrap, fontSize: 56, fontWeight: 600, lineHeight: 1.25 }}>
+          <div style={{ ...wrap, fontSize: 64, fontWeight: 600, lineHeight: 1.25 }}>
             {page.words.map((w, i) => (
               <span
                 key={i}

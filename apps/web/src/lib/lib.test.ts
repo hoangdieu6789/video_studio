@@ -4,6 +4,7 @@ import { formatDuration, formatBytes, formatCompact } from './format.ts';
 import { en } from './i18n/en.ts';
 import { vi } from './i18n/vi.ts';
 import { translate } from './i18n/translate.ts';
+import { pickCaptionLang } from './captions.ts';
 
 describe('parseRange', () => {
   it('parses a normal range', () => {
@@ -56,5 +57,19 @@ describe('i18n', () => {
   });
   it('falls back to the key when missing', () => {
     expect(translate('en', 'nope.key' as never)).toBe('nope.key');
+  });
+});
+
+describe('pickCaptionLang', () => {
+  it('uses the explicit choice', () => {
+    expect(pickCaptionLang('en', ['vi', 'vi'])).toBe('en');
+  });
+  it('uses the most common detected language on auto', () => {
+    expect(pickCaptionLang('auto', ['en', 'vi', 'en'])).toBe('en');
+    expect(pickCaptionLang('auto', ['vi'])).toBe('vi');
+  });
+  it('falls back to Vietnamese on a tie, and English when nothing was detected', () => {
+    expect(pickCaptionLang('auto', ['en', 'vi'])).toBe('vi');
+    expect(pickCaptionLang('auto', [null, 'fr'])).toBe('en');
   });
 });
