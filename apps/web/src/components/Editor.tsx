@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Loader2, Redo2, Scissors, ShieldAlert, Trash2, Undo2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Layers, Loader2, Redo2, Scissors, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
 import type { Asset, RenderRow } from '@vs/core';
 import {
   STYLE_IDS,
@@ -29,10 +29,12 @@ import { useLive } from '@/lib/live';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
+import { ChatPanel } from './ChatPanel';
+import { VariantsDialog } from './VariantsDialog';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
-export function Editor({ initial, assets, renders: initialRenders }: { initial: Project; assets: Asset[]; renders: RenderRow[] }) {
+export function Editor({ initial, assets, renders: initialRenders, variantCount, parentId }: { initial: Project; assets: Asset[]; renders: RenderRow[]; variantCount: number; parentId: string | null }) {
   const t = useT();
   const [history, setHistory] = useState(() => createHistory(initial));
   const project = history.present;
@@ -41,6 +43,7 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
   const [renders, setRenders] = useState(initialRenders);
   const [hookDraft, setHookDraft] = useState(getHook(initial));
   const [error, setError] = useState<string | null>(null);
+  const [showVariants, setShowVariants] = useState(false);
   const live = useLive();
   const first = useRef(true);
 
@@ -120,6 +123,10 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
     setNotice(t('silence.done', { n: Math.max(0, after - before) }));
   }
 
+  const saveNow = useCallback(async () => {
+    await fetch(`/api/projects/${project.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timeline: project, note: 'before chat' }) });
+  }, [project]);
+
   async function exportVideo() {
     setError(null);
     // Make sure the latest edit is saved before the worker reads it.
@@ -152,12 +159,21 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
         <button type="button" className="btn-ghost px-3" disabled={!canRedo(history)} onClick={() => setHistory(redo)} aria-label={t('editor.redo')} title={`${t('editor.redo')} (⇧⌘Z)`}>
           <Redo2 size={16} aria-hidden />
         </button>
+        {variantCount > 0 || parentId ? (
+          <Link href={`/projects/${parentId ?? project.id}/variants`} className="btn-ghost px-3" title={t('variants.title')}>
+            <Layers size={16} aria-hidden /> <span className="max-xl:hidden">{t('variants.title')}</span>
+          </Link>
+        ) : null}
+        <button type="button" className="btn-ghost" disabled={clips.length === 0} onClick={() => setShowVariants(true)}>
+          <Sparkles size={16} className="text-primary" aria-hidden /> <span className="max-xl:hidden">{t('variants.button')}</span>
+        </button>
         <button type="button" className="btn-primary" disabled={Boolean(renderJob) || clips.length === 0} onClick={() => void exportVideo()}>
           {renderJob ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Download size={16} aria-hidden />}
           {renderJob ? t('editor.exporting', { p: Math.round(renderJob.progress * 100) }) : t('editor.export')}
         </button>
       </header>
 
+      {showVariants ? <VariantsDialog projectId={parentId ?? project.id} defaultLang={project.captions?.lang ?? 'vi'} onClose={() => setShowVariants(false)} /> : null}
       {error ? (
         <p role="alert" className="mx-6 mt-3 rounded-lg bg-danger/10 px-4 py-2 text-sm text-danger">
           {error}
@@ -191,6 +207,13 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
         </section>
 
         <aside className="w-[380px] shrink-0 space-y-6 overflow-y-auto border-l border-line p-5 max-lg:w-full max-lg:border-t max-lg:border-l-0">
+          <section aria-labelledby="chat-h">
+            <h2 id="chat-h" className="label mb-3">
+              {t('chat.title')}
+            </h2>
+            <ChatPanel project={project} change={change} jobs={live.jobs} beforeSend={saveNow} />
+          </section>
+
           <section aria-labelledby="style-h">
             <h2 id="style-h" className="label mb-3">
               {t('editor.style')}

@@ -12,7 +12,9 @@ export function GET(req: Request) {
       const push = () => {
         try {
           const s = store();
-          const data = JSON.stringify({ jobs: s.jobs.list({ limit: 20 }), assets: s.assets.list() });
+          // Results can hold whole timelines (chat edits); the UI fetches /api/jobs/<id> for those.
+          const jobs = s.jobs.list({ limit: 20 }).map((j) => (j.type === 'chat' ? { ...j, result: null } : j));
+          const data = JSON.stringify({ jobs, assets: s.assets.list() });
           if (data !== last) {
             last = data;
             controller.enqueue(enc.encode(`data: ${data}\n\n`));
