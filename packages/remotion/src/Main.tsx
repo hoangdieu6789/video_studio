@@ -46,7 +46,8 @@ function Visual({ item, src }: { item: VisualItem; src: string }) {
 
 function TextOverlay({ item }: { item: TextItem }) {
   const f = useCurrentFrame();
-  const appear = Math.min(1, f / 6);
+  // Fully visible on frame 0 (platforms often use the first frame as the cover), with a small pop.
+  const appear = Math.min(1, 0.5 + f / 12);
   const top = item.position === 'top' ? '12%' : item.position === 'center' ? '45%' : '80%';
   const isHook = item.variant === 'hook';
   return (
@@ -66,7 +67,6 @@ function TextOverlay({ item }: { item: TextItem }) {
           lineHeight: 1.15,
           textAlign: 'center',
           transform: `scale(${0.85 + 0.15 * appear})`,
-          opacity: appear,
           boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
         }}
       >

@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -63,4 +64,24 @@ export function dataPaths(dataDir: string) {
     audio: path.join(dataDir, 'audio'),
     renders: path.join(dataDir, 'renders'),
   };
+}
+
+/** The repo's .env (next to pnpm-workspace.yaml), searched upward from `start`. */
+export function findWorkspaceEnv(start: string): string | null {
+  let dir = path.resolve(start);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, 'pnpm-workspace.yaml'))) {
+      const env = path.join(dir, '.env');
+      return fs.existsSync(env) ? env : null;
+    }
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+/** Load the repo .env into process.env (existing variables win). */
+export function loadWorkspaceEnv(start = process.cwd()): void {
+  const file = findWorkspaceEnv(start);
+  if (file) process.loadEnvFile(file);
 }

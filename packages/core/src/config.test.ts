@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig, autoConcurrency } from './config.ts';
+import { loadConfig, autoConcurrency, findWorkspaceEnv } from './config.ts';
 
 describe('loadConfig', () => {
   it('has sensible local defaults', () => {
@@ -34,5 +34,19 @@ describe('autoConcurrency', () => {
     expect(autoConcurrency(8)).toBe(6);
     expect(autoConcurrency(4)).toBe(2);
     expect(autoConcurrency(1)).toBe(1);
+  });
+});
+
+describe('findWorkspaceEnv', () => {
+  it('finds the .env next to pnpm-workspace.yaml from a nested folder', async () => {
+    const fs = await import('node:fs');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-env-'));
+    fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages: []');
+    fs.writeFileSync(path.join(root, '.env'), 'X=1');
+    fs.mkdirSync(path.join(root, 'apps/web'), { recursive: true });
+    expect(findWorkspaceEnv(path.join(root, 'apps/web'))).toBe(path.join(root, '.env'));
+    fs.rmSync(path.join(root, '.env'));
+    expect(findWorkspaceEnv(path.join(root, 'apps/web'))).toBeNull();
+    fs.rmSync(root, { recursive: true });
   });
 });

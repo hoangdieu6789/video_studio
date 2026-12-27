@@ -4,7 +4,9 @@ import { createProject, projectDurationFrames } from '@vs/timeline';
 import { Main } from './Main.tsx';
 import type { RenderProps } from './props.ts';
 
-export const COMPOSITION_ID = 'Main';
+import { COMPOSITION_ID } from './constants.ts';
+
+export { COMPOSITION_ID };
 
 const demo = createProject({ id: 'demo', name: 'Demo', assets: [] });
 const defaultProps: RenderProps = { project: demo, assets: {}, durationInFrames: projectDurationFrames(demo) };
