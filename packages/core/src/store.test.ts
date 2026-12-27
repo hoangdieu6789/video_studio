@@ -1,0 +1,95 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { openStore, type Store } from './store.ts';
+import { createProject } from '@vs/timeline';
+
+let dir: string;
+let store: Store;
+
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vs-store-'));
+  store = openStore(path.join(dir, 'studio.db'));
+});
+afterEach(() => {
+  store.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+describe('assets', () => {
+  it('creates, updates and lists assets (newest first)', () => {
+    const a = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/x/a.mov' });
+    const b = store.assets.create({ name: 'b.jpg', kind: 'image', originalPath: '/x/b.jpg' });
+    expect(a.status).toBe('importing');
+    store.assets.update(a.id, { status: 'ready', durationMs: 2000, width: 1080, height: 1920, proxyPath: '/p.mp4' });
+    expect(store.assets.get(a.id)).toMatchObject({ status: 'ready', durationMs: 2000, proxyPath: '/p.mp4' });
+    expect(store.assets.list().map((x) => x.id)).toEqual([b.id, a.id]);
+  });
+  it('returns null for an unknown asset', () => {
+    expect(store.assets.get('nope')).toBeNull();
+  });
+});
+
+describe('projects', () => {
+  it('saves versions so changes can be undone later', () => {
+    const p = store.projects.create('My video', (id) => createProject({ id, name: 'My video', assets: [] }));
+    expect(store.projects.get(p.id)?.timeline.name).toBe('My video');
+    const changed = { ...p.timeline, name: 'Renamed' };
+    store.projects.save(p.id, changed, 'rename');
+    expect(store.projects.get(p.id)?.timeline.name).toBe('Renamed');
+    expect(store.projects.get(p.id)?.name).toBe('Renamed');
+    const versions = store.projects.versions(p.id);
+    expect(versions.map((v) => v.note)).toEqual(['rename', 'created']);
+  });
+  it('rejects an invalid timeline', () => {
+    const p = store.projects.create('x', (id) => createProject({ id, name: 'x', assets: [] }));
+    expect(() => store.projects.save(p.id, { ...p.timeline, fps: -1 } as any, 'bad')).toThrow();
+  });
+});
+
+describe('jobs', () => {
+  it('claims queued jobs per lane in order, once', () => {
+    const j1 = store.jobs.enqueue('ingest', { assetId: 'a' });
+    store.jobs.enqueue('render', { projectId: 'p' });
+    const j3 = store.jobs.enqueue('ingest', { assetId: 'b' });
+    expect(store.jobs.claimNext(['ingest'])?.id).toBe(j1.id);
+    expect(store.jobs.claimNext(['ingest'])?.id).toBe(j3.id);
+    expect(store.jobs.claimNext(['ingest'])).toBeNull();
+    expect(store.jobs.get(j1.id)?.status).toBe('running');
+  });
+
+  it('records progress, results and failures', () => {
+    const j = store.jobs.enqueue('render', { projectId: 'p' });
+    store.jobs.claimNext(['render']);
+    store.jobs.progress(j.id, 0.5);
+    expect(store.jobs.get(j.id)?.progress).toBe(0.5);
+    store.jobs.finish(j.id, { path: '/out.mp4' });
+    expect(store.jobs.get(j.id)).toMatchObject({ status: 'done', progress: 1, result: { path: '/out.mp4' } });
+    const k = store.jobs.enqueue('render', {});
+    store.jobs.claimNext(['render']);
+    store.jobs.fail(k.id, 'boom');
+    expect(store.jobs.get(k.id)).toMatchObject({ status: 'failed', error: 'boom' });
+  });
+
+  it('puts jobs left running by a crash back in the queue', () => {
+    const j = store.jobs.enqueue('ingest', {});
+    store.jobs.claimNext(['ingest']);
+    expect(store.jobs.requeueRunning()).toBe(1);
+    expect(store.jobs.get(j.id)?.status).toBe('queued');
+  });
+
+  it('lists recent jobs and finds jobs by a payload key', () => {
+    store.jobs.enqueue('render', { projectId: 'p1' });
+    store.jobs.enqueue('render', { projectId: 'p2' });
+    expect(store.jobs.list({ limit: 10 }).length).toBe(2);
+    expect(store.jobs.list({ type: 'render', payloadKey: ['projectId', 'p2'] }).length).toBe(1);
+  });
+});
+
+describe('renders', () => {
+  it('stores finished renders per project', () => {
+    store.renders.add({ projectId: 'p', path: '/r.mp4', durationMs: 3000, sizeBytes: 10, style: 'funny' });
+    expect(store.renders.list('p')[0]).toMatchObject({ path: '/r.mp4', style: 'funny' });
+  });
+});

@@ -1,0 +1,298 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { parseProject, type Project } from '@vs/timeline';
+import type { MediaKind } from './media.ts';
+
+export type AssetStatus = 'importing' | 'ready' | 'failed';
+
+export interface Asset {
+  id: string;
+  name: string;
+  kind: MediaKind;
+  status: AssetStatus;
+  originalPath: string;
+  proxyPath: string | null;
+  thumbPath: string | null;
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  hasAudio: boolean;
+  hdr: boolean;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface ProjectRow {
+  id: string;
+  name: string;
+  timeline: Project;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type JobType = 'ingest' | 'render' | 'transcribe';
+
+export interface Job {
+  id: string;
+  type: JobType;
+  status: JobStatus;
+  payload: Record<string, unknown>;
+  progress: number;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RenderRow {
+  id: string;
+  projectId: string;
+  path: string;
+  durationMs: number;
+  sizeBytes: number;
+  style: string;
+  createdAt: string;
+}
+
+const MIGRATIONS = [
+  `CREATE TABLE assets (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL,
+     original_path TEXT NOT NULL, proxy_path TEXT, thumb_path TEXT,
+     duration_ms INTEGER, width INTEGER, height INTEGER, fps REAL,
+     has_audio INTEGER NOT NULL DEFAULT 0, hdr INTEGER NOT NULL DEFAULT 0, error TEXT,
+     created_at TEXT NOT NULL, seq INTEGER NOT NULL);
+   CREATE TABLE projects (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL, timeline TEXT NOT NULL,
+     created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+   CREATE TABLE project_versions (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, timeline TEXT NOT NULL,
+     note TEXT NOT NULL, created_at TEXT NOT NULL);
+   CREATE INDEX project_versions_project ON project_versions(project_id, seq);
+   CREATE TABLE jobs (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, type TEXT NOT NULL,
+     status TEXT NOT NULL, payload TEXT NOT NULL, progress REAL NOT NULL DEFAULT 0,
+     result TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+   CREATE INDEX jobs_status ON jobs(status, type, seq);
+   CREATE TABLE renders (
+     id TEXT PRIMARY KEY, project_id TEXT NOT NULL, path TEXT NOT NULL, duration_ms INTEGER NOT NULL,
+     size_bytes INTEGER NOT NULL, style TEXT NOT NULL, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
+];
+
+const now = () => new Date().toISOString();
+type Row = Record<string, unknown>;
+
+function toAsset(r: Row): Asset {
+  return {
+    id: r.id as string,
+    name: r.name as string,
+    kind: r.kind as MediaKind,
+    status: r.status as AssetStatus,
+    originalPath: r.original_path as string,
+    proxyPath: (r.proxy_path as string) ?? null,
+    thumbPath: (r.thumb_path as string) ?? null,
+    durationMs: (r.duration_ms as number) ?? null,
+    width: (r.width as number) ?? null,
+    height: (r.height as number) ?? null,
+    fps: (r.fps as number) ?? null,
+    hasAudio: Boolean(r.has_audio),
+    hdr: Boolean(r.hdr),
+    error: (r.error as string) ?? null,
+    createdAt: r.created_at as string,
+  };
+}
+
+function toJob(r: Row): Job {
+  return {
+    id: r.id as string,
+    type: r.type as JobType,
+    status: r.status as JobStatus,
+    payload: JSON.parse(r.payload as string),
+    progress: r.progress as number,
+    result: r.result ? JSON.parse(r.result as string) : null,
+    error: (r.error as string) ?? null,
+    createdAt: r.created_at as string,
+    updatedAt: r.updated_at as string,
+  };
+}
+
+const ASSET_COLUMNS: Record<string, string> = {
+  name: 'name', status: 'status', proxyPath: 'proxy_path', thumbPath: 'thumb_path', durationMs: 'duration_ms',
+  width: 'width', height: 'height', fps: 'fps', hasAudio: 'has_audio', hdr: 'hdr', error: 'error', kind: 'kind',
+};
+
+/** SQLite store shared by the web app and the worker (WAL mode, so both can open it). */
+export function openStore(file: string) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+  const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  for (let v = version; v < MIGRATIONS.length; v++) {
+    db.exec('BEGIN');
+    db.exec(MIGRATIONS[v]!);
+    db.exec(`PRAGMA user_version = ${v + 1}`);
+    db.exec('COMMIT');
+  }
+  let seq = Date.now() * 1000;
+  const nextSeq = () => ++seq;
+
+  const assets = {
+    create(input: { name: string; kind: MediaKind; originalPath: string }): Asset {
+      const id = randomUUID();
+      db.prepare('INSERT INTO assets (id, name, kind, status, original_path, created_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+        id, input.name, input.kind, 'importing', input.originalPath, now(), nextSeq(),
+      );
+      return assets.get(id)!;
+    },
+    get(id: string): Asset | null {
+      const r = db.prepare('SELECT * FROM assets WHERE id = ?').get(id) as Row | undefined;
+      return r ? toAsset(r) : null;
+    },
+    list(): Asset[] {
+      return (db.prepare('SELECT * FROM assets ORDER BY seq DESC').all() as Row[]).map(toAsset);
+    },
+    update(id: string, patch: Partial<Omit<Asset, 'id' | 'createdAt' | 'originalPath'>>): void {
+      const sets: string[] = [];
+      const values: (string | number | null)[] = [];
+      for (const [k, v] of Object.entries(patch)) {
+        const col = ASSET_COLUMNS[k];
+        if (!col) throw new Error(`unknown asset field ${k}`);
+        sets.push(`${col} = ?`);
+        values.push(typeof v === 'boolean' ? Number(v) : (v as string | number | null));
+      }
+      if (sets.length) db.prepare(`UPDATE assets SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
+    },
+    remove(id: string): void {
+      db.prepare('DELETE FROM assets WHERE id = ?').run(id);
+    },
+  };
+
+  const toProject = (r: Row): ProjectRow => ({
+    id: r.id as string,
+    name: r.name as string,
+    timeline: parseProject(JSON.parse(r.timeline as string)),
+    createdAt: r.created_at as string,
+    updatedAt: r.updated_at as string,
+  });
+
+  const projects = {
+    create(name: string, make: (id: string) => Project): ProjectRow {
+      const id = randomUUID();
+      const timeline = parseProject(make(id));
+      const t = now();
+      db.prepare('INSERT INTO projects (id, name, timeline, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, name, JSON.stringify(timeline), t, t);
+      db.prepare('INSERT INTO project_versions (project_id, timeline, note, created_at) VALUES (?, ?, ?, ?)').run(id, JSON.stringify(timeline), 'created', t);
+      return projects.get(id)!;
+    },
+    get(id: string): ProjectRow | null {
+      const r = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Row | undefined;
+      return r ? toProject(r) : null;
+    },
+    list(): Omit<ProjectRow, 'timeline'>[] {
+      return (db.prepare('SELECT id, name, created_at, updated_at FROM projects ORDER BY updated_at DESC').all() as Row[]).map((r) => ({
+        id: r.id as string,
+        name: r.name as string,
+        createdAt: r.created_at as string,
+        updatedAt: r.updated_at as string,
+      }));
+    },
+    save(id: string, timeline: Project, note: string): ProjectRow {
+      const checked = parseProject(timeline);
+      const t = now();
+      const res = db.prepare('UPDATE projects SET name = ?, timeline = ?, updated_at = ? WHERE id = ?').run(checked.name, JSON.stringify(checked), t, id);
+      if (res.changes === 0) throw new Error(`no project ${id}`);
+      db.prepare('INSERT INTO project_versions (project_id, timeline, note, created_at) VALUES (?, ?, ?, ?)').run(id, JSON.stringify(checked), note, t);
+      return projects.get(id)!;
+    },
+    versions(id: string, limit = 50): { seq: number; note: string; createdAt: string }[] {
+      return (db.prepare('SELECT seq, note, created_at FROM project_versions WHERE project_id = ? ORDER BY seq DESC LIMIT ?').all(id, limit) as Row[]).map(
+        (r) => ({ seq: r.seq as number, note: r.note as string, createdAt: r.created_at as string }),
+      );
+    },
+    remove(id: string): void {
+      db.prepare('DELETE FROM project_versions WHERE project_id = ?').run(id);
+      db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+    },
+  };
+
+  const jobs = {
+    enqueue(type: JobType, payload: Record<string, unknown>): Job {
+      const id = randomUUID();
+      const t = now();
+      db.prepare('INSERT INTO jobs (id, type, status, payload, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, type, 'queued', JSON.stringify(payload), t, t);
+      return jobs.get(id)!;
+    },
+    get(id: string): Job | null {
+      const r = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as Row | undefined;
+      return r ? toJob(r) : null;
+    },
+    /** Atomically take the oldest queued job of one of these types. */
+    claimNext(types: JobType[]): Job | null {
+      const marks = types.map(() => '?').join(',');
+      const r = db
+        .prepare(
+          `UPDATE jobs SET status = 'running', updated_at = ? WHERE seq = (
+             SELECT seq FROM jobs WHERE status = 'queued' AND type IN (${marks}) ORDER BY seq LIMIT 1
+           ) RETURNING *`,
+        )
+        .get(now(), ...types) as Row | undefined;
+      return r ? toJob(r) : null;
+    },
+    progress(id: string, progress: number): void {
+      db.prepare('UPDATE jobs SET progress = ?, updated_at = ? WHERE id = ?').run(Math.min(1, Math.max(0, progress)), now(), id);
+    },
+    finish(id: string, result: Record<string, unknown> = {}): void {
+      db.prepare("UPDATE jobs SET status = 'done', progress = 1, result = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(result), now(), id);
+    },
+    fail(id: string, error: string): void {
+      db.prepare("UPDATE jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?").run(error.slice(0, 4000), now(), id);
+    },
+    requeueRunning(): number {
+      return Number(db.prepare("UPDATE jobs SET status = 'queued', updated_at = ? WHERE status = 'running'").run(now()).changes);
+    },
+    list(opts: { limit?: number; type?: JobType; payloadKey?: [string, string] } = {}): Job[] {
+      const where: string[] = [];
+      const args: (string | number)[] = [];
+      if (opts.type) {
+        where.push('type = ?');
+        args.push(opts.type);
+      }
+      if (opts.payloadKey) {
+        if (!/^[a-zA-Z]+$/.test(opts.payloadKey[0])) throw new Error('bad payload key');
+        where.push(`json_extract(payload, '$.${opts.payloadKey[0]}') = ?`);
+        args.push(opts.payloadKey[1]);
+      }
+      const sql = `SELECT * FROM jobs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`;
+      return (db.prepare(sql).all(...args, opts.limit ?? 50) as Row[]).map(toJob);
+    },
+  };
+
+  const renders = {
+    add(input: Omit<RenderRow, 'id' | 'createdAt'>): RenderRow {
+      const id = randomUUID();
+      db.prepare('INSERT INTO renders (id, project_id, path, duration_ms, size_bytes, style, created_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+        id, input.projectId, input.path, input.durationMs, input.sizeBytes, input.style, now(), nextSeq(),
+      );
+      return renders.get(id)!;
+    },
+    get(id: string): RenderRow | null {
+      const r = db.prepare('SELECT * FROM renders WHERE id = ?').get(id) as Row | undefined;
+      return r
+        ? { id: r.id as string, projectId: r.project_id as string, path: r.path as string, durationMs: r.duration_ms as number, sizeBytes: r.size_bytes as number, style: r.style as string, createdAt: r.created_at as string }
+        : null;
+    },
+    list(projectId?: string): RenderRow[] {
+      const rows = (projectId
+        ? db.prepare('SELECT id FROM renders WHERE project_id = ? ORDER BY seq DESC').all(projectId)
+        : db.prepare('SELECT id FROM renders ORDER BY seq DESC LIMIT 100').all()) as Row[];
+      return rows.map((r) => renders.get(r.id as string)!);
+    },
+  };
+
+  return { db, assets, projects, jobs, renders, close: () => db.close() };
+}
+
+export type Store = ReturnType<typeof openStore>;
