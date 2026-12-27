@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { parseProject, type Project } from '@vs/timeline';
 import type { MediaKind } from './media.ts';
 import type { CaptionWord } from '@vs/timeline';
+import { PUBLISHING_MIGRATION, publishingRepos } from './publishing.ts';
 
 export type AssetStatus = 'importing' | 'ready' | 'failed';
 
@@ -37,7 +38,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats';
 
 export interface Job {
   id: string;
@@ -98,6 +99,7 @@ const MIGRATIONS = [
    CREATE TABLE chat_messages (
      seq INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
    CREATE INDEX chat_messages_project ON chat_messages(project_id, seq);`,
+  PUBLISHING_MIGRATION,
 ];
 
 const now = () => new Date().toISOString();
@@ -360,7 +362,7 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, jobs, renders, transcripts, chat, close: () => db.close() };
+  return { db, assets, projects, jobs, renders, transcripts, chat, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
