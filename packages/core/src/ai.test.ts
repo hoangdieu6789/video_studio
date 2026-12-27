@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { createProject } from '@vs/timeline';
+
+const assets = [
+  { id: 'a1', name: 'IMG_1.MOV', kind: 'video' as const, durationMs: 44_000, frames: [{ file: 'frames/a1-0.jpg', atMs: 0 }, { file: 'frames/a1-4000.jpg', atMs: 4000 }] },
+  { id: 'p1', name: 'cat.jpg', kind: 'image' as const, durationMs: 0, frames: [{ file: 'frames/p1.jpg', atMs: 0 }] },
+];
+const transcripts = { a1: [{ text: 'Bố', startMs: 1200, endMs: 1400 }, { text: 'ơi!', startMs: 1400, endMs: 1700 }] };
+
+describe('buildPlanPrompt', () => {
+  const p = buildPlanPrompt({ brief: 'make it funny for TikTok', lang: 'vi', count: 3, assets, transcripts });
+
+  it('lists the clips with ids, length and frame files to look at', () => {
+    expect(p).toContain('a1');
+    expect(p).toContain('44.0 s');
+    expect(p).toContain('frames/a1-4000.jpg (at 4.0 s)');
+    expect(p).toContain('p1');
+  });
+  it('includes the timed transcript', () => {
+    expect(p).toMatch(/\[1\.2 s\] Bố ơi!/);
+  });
+  it('asks for N different plans, in the right language, with the rules', () => {
+    expect(p).toContain('3 different');
+    expect(p).toMatch(/Vietnamese/);
+    expect(p).toContain('make it funny for TikTok');
+    expect(p).toMatch(/syntheticScene/);
+    expect(p).toMatch(/60 s/);
+  });
+});
+
+describe('buildChatPrompt', () => {
+  it('includes the current timeline JSON, transcript and the request', () => {
+    const project = createProject({ id: 'p', name: 'x', assets: [{ id: 'a1', kind: 'video', durationMs: 5000 }] });
+    const p = buildChatPrompt({ message: 'bigger captions please', project, transcripts });
+    expect(p).toContain('bigger captions please');
+    expect(p).toContain('"assetId":"a1"');
+    expect(p).toMatch(/updateItem/);
+  });
+});
+
+describe('claude CLI', () => {
+  it('builds headless args with a JSON schema, read-only tools and a turn limit', () => {
+    const a = claudeArgs({ schema: { type: 'object' }, maxTurns: 6 });
+    expect(a.slice(0, 3)).toEqual(['-p', '--output-format', 'json']);
+    expect(a).toContain('--json-schema');
+    expect(a[a.indexOf('--allowedTools') + 1]).toBe('Read');
+    expect(a[a.indexOf('--max-turns') + 1]).toBe('6');
+    expect(a).not.toContain('--dangerously-skip-permissions');
+  });
+
+  it('returns structured output', () => {
+    const out = JSON.stringify({ is_error: false, structured_output: { plans: [] }, total_cost_usd: 0.01, session_id: 's' });
+    expect(parseClaudeOutput(out)).toEqual({ data: { plans: [] }, sessionId: 's', costUsd: 0.01 });
+  });
+
+  it('throws a login error when the CLI is logged out', () => {
+    const out = JSON.stringify({ is_error: true, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' });
+    expect(() => parseClaudeOutput(out)).toThrow(ClaudeLoginError);
+  });
+
+  it('throws other errors with the message', () => {
+    expect(() => parseClaudeOutput(JSON.stringify({ is_error: true, result: 'rate limited' }))).toThrow('rate limited');
+    expect(() => parseClaudeOutput('not json')).toThrow(/unreadable/);
+  });
+
+  it('has JSON schemas for plans and chat edits', () => {
+    expect(planJsonSchema().type).toBe('object');
+    expect(JSON.stringify(chatJsonSchema())).toContain('ops');
+    // The Claude CLI rejects draft 2020-12 schemas ("no schema with key or ref").
+    expect(JSON.stringify(planJsonSchema())).not.toContain('2020-12');
+    expect(JSON.stringify(chatJsonSchema())).not.toContain('2020-12');
+  });
+});

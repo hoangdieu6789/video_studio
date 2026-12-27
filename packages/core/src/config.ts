@@ -63,6 +63,8 @@ export function dataPaths(dataDir: string) {
     thumbs: path.join(dataDir, 'thumbs'),
     audio: path.join(dataDir, 'audio'),
     renders: path.join(dataDir, 'renders'),
+    /** Per-project sandbox folders for Claude (frame images). */
+    ai: path.join(dataDir, 'ai'),
   };
 }
 

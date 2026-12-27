@@ -29,13 +29,15 @@ export interface Asset {
 export interface ProjectRow {
   id: string;
   name: string;
+  /** Set when this project is a variant made from another project. */
+  variantOf: string | null;
   timeline: Project;
   createdAt: string;
   updatedAt: string;
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat';
 
 export interface Job {
   id: string;
@@ -91,6 +93,11 @@ const MIGRATIONS = [
      size_bytes INTEGER NOT NULL, style TEXT NOT NULL, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
   `CREATE TABLE transcripts (
      asset_id TEXT PRIMARY KEY, lang TEXT, model TEXT NOT NULL, words TEXT NOT NULL, created_at TEXT NOT NULL);`,
+  `ALTER TABLE projects ADD COLUMN variant_of TEXT;
+   CREATE INDEX projects_variant_of ON projects(variant_of);
+   CREATE TABLE chat_messages (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
+   CREATE INDEX chat_messages_project ON chat_messages(project_id, seq);`,
 ];
 
 const now = () => new Date().toISOString();
@@ -185,16 +192,19 @@ export function openStore(file: string) {
     id: r.id as string,
     name: r.name as string,
     timeline: parseProject(JSON.parse(r.timeline as string)),
+    variantOf: (r.variant_of as string) ?? null,
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
   });
 
   const projects = {
-    create(name: string, make: (id: string) => Project): ProjectRow {
+    create(name: string, make: (id: string) => Project, opts: { variantOf?: string } = {}): ProjectRow {
       const id = randomUUID();
       const timeline = parseProject(make(id));
       const t = now();
-      db.prepare('INSERT INTO projects (id, name, timeline, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(id, name, JSON.stringify(timeline), t, t);
+      db.prepare('INSERT INTO projects (id, name, timeline, created_at, updated_at, variant_of) VALUES (?, ?, ?, ?, ?, ?)').run(
+        id, name, JSON.stringify(timeline), t, t, opts.variantOf ?? null,
+      );
       db.prepare('INSERT INTO project_versions (project_id, timeline, note, created_at) VALUES (?, ?, ?, ?)').run(id, JSON.stringify(timeline), 'created', t);
       return projects.get(id)!;
     },
@@ -203,9 +213,10 @@ export function openStore(file: string) {
       return r ? toProject(r) : null;
     },
     list(): Omit<ProjectRow, 'timeline'>[] {
-      return (db.prepare('SELECT id, name, created_at, updated_at FROM projects ORDER BY updated_at DESC').all() as Row[]).map((r) => ({
+      return (db.prepare('SELECT id, name, variant_of, created_at, updated_at FROM projects ORDER BY updated_at DESC').all() as Row[]).map((r) => ({
         id: r.id as string,
         name: r.name as string,
+        variantOf: (r.variant_of as string) ?? null,
         createdAt: r.created_at as string,
         updatedAt: r.updated_at as string,
       }));
@@ -217,6 +228,9 @@ export function openStore(file: string) {
       if (res.changes === 0) throw new Error(`no project ${id}`);
       db.prepare('INSERT INTO project_versions (project_id, timeline, note, created_at) VALUES (?, ?, ?, ?)').run(id, JSON.stringify(checked), note, t);
       return projects.get(id)!;
+    },
+    variants(parentId: string): ProjectRow[] {
+      return (db.prepare('SELECT id FROM projects WHERE variant_of = ? ORDER BY created_at, rowid').all(parentId) as Row[]).map((r) => projects.get(r.id as string)!);
     },
     versions(id: string, limit = 50): { seq: number; note: string; createdAt: string }[] {
       return (db.prepare('SELECT seq, note, created_at FROM project_versions WHERE project_id = ? ORDER BY seq DESC LIMIT ?').all(id, limit) as Row[]).map(
@@ -335,7 +349,18 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, jobs, renders, transcripts, close: () => db.close() };
+  const chat = {
+    add(projectId: string, role: 'user' | 'assistant', text: string): void {
+      db.prepare('INSERT INTO chat_messages (project_id, role, text, created_at) VALUES (?, ?, ?, ?)').run(projectId, role, text.slice(0, 4000), now());
+    },
+    list(projectId: string, limit = 100): { role: 'user' | 'assistant'; text: string; createdAt: string }[] {
+      return (db.prepare('SELECT role, text, created_at FROM chat_messages WHERE project_id = ? ORDER BY seq DESC LIMIT ?').all(projectId, limit) as Row[])
+        .reverse()
+        .map((r) => ({ role: r.role as 'user' | 'assistant', text: r.text as string, createdAt: r.created_at as string }));
+    },
+  };
+
+  return { db, assets, projects, jobs, renders, transcripts, chat, close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;

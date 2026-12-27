@@ -116,3 +116,26 @@ describe('transcripts.remove', () => {
     expect(store.transcripts.get('a')).toBeNull();
   });
 });
+
+describe('variants', () => {
+  it('links variant projects to their parent and lists them', () => {
+    const parent = store.projects.create('Dad', (id) => createProject({ id, name: 'Dad', assets: [] }));
+    const v1 = store.projects.create('Dad · funny', (id) => createProject({ id, name: 'Dad · funny', assets: [] }), { variantOf: parent.id });
+    store.projects.create('Other', (id) => createProject({ id, name: 'Other', assets: [] }));
+    expect(store.projects.get(v1.id)?.variantOf).toBe(parent.id);
+    expect(store.projects.variants(parent.id).map((p) => p.id)).toEqual([v1.id]);
+    expect(store.projects.get(parent.id)?.variantOf).toBeNull();
+  });
+});
+
+describe('chat', () => {
+  it('stores messages per project in order', () => {
+    store.chat.add('p', 'user', 'make captions bigger');
+    store.chat.add('p', 'assistant', 'Done: captions are larger now.');
+    store.chat.add('q', 'user', 'other');
+    expect(store.chat.list('p').map((m) => [m.role, m.text])).toEqual([
+      ['user', 'make captions bigger'],
+      ['assistant', 'Done: captions are larger now.'],
+    ]);
+  });
+});
