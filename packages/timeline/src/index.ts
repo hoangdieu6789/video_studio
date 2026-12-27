@@ -7,3 +7,4 @@ export * from './presets.ts';
 export * from './editing.ts';
 export * from './transcript.ts';
 export * from './plan.ts';
+export * from './voiceover.ts';

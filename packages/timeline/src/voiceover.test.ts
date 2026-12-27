@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { applyVoiceover, getVoiceover, removeVoiceover, splitScript, VOICEOVER_TRACK } from './voiceover.ts';
+import { createProject } from './project.ts';
+import { projectDurationFrames } from './project.ts';
+
+const base = () => createProject({ id: 'p', name: 'Dad', assets: [{ id: 'v1', kind: 'video', durationMs: 10_000 }] });
+const words = [
+  { text: 'Bố', startMs: 100, endMs: 400 },
+  { text: 'về!', startMs: 400, endMs: 900 },
+];
+
+describe('applyVoiceover', () => {
+  it('adds the voice on its own audio track from the start, with the AI voice label', () => {
+    const p = applyVoiceover(base(), { assetId: 'vo1', durationMs: 4000, words, lang: 'vi', duckVideo: null });
+    const track = p.tracks.find((t) => t.id === VOICEOVER_TRACK)!;
+    expect(track.kind).toBe('audio');
+    expect(track.items).toEqual([expect.objectContaining({ type: 'audio', assetId: 'vo1', startFrame: 0, durationFrames: 120, volume: 1 })]);
+    expect(p.disclosure.aiVoice).toBe(true);
+  });
+
+  it('uses the voice words as captions (timeline time) and keeps the caption look', () => {
+    const withLook = { ...base(), captions: { lang: 'en' as const, styleId: 'pop' as const, maxWordsPerPage: 2, y: 60, words: [] } };
+    const p = applyVoiceover(withLook, { assetId: 'vo1', durationMs: 4000, words, lang: 'vi', duckVideo: null });
+    expect(p.captions).toEqual({ lang: 'vi', styleId: 'pop', maxWordsPerPage: 2, y: 60, words });
+  });
+
+  it('lowers the original sound when asked, and replaces an older voice-over', () => {
+    const once = applyVoiceover(base(), { assetId: 'vo1', durationMs: 4000, words, lang: 'vi', duckVideo: 0.2 });
+    const twice = applyVoiceover(once, { assetId: 'vo2', durationMs: 3000, words, lang: 'vi', duckVideo: 0.2 });
+    expect(twice.tracks.filter((t) => t.id === VOICEOVER_TRACK).length).toBe(1);
+    expect(getVoiceover(twice)?.assetId).toBe('vo2');
+    const clip = twice.tracks.find((t) => t.kind === 'video')!.items[0] as { volume: number };
+    expect(clip.volume).toBe(0.2);
+  });
+
+  it('does not make the video longer than the clips', () => {
+    const p = applyVoiceover(base(), { assetId: 'vo1', durationMs: 25_000, words: [{ text: 'x', startMs: 0, endMs: 24_000 }], lang: 'en', duckVideo: null });
+    expect(projectDurationFrames(p)).toBe(300);
+  });
+});
+
+describe('removeVoiceover', () => {
+  it('removes the track, restores the sound and clears the AI voice label', () => {
+    const p = removeVoiceover(applyVoiceover(base(), { assetId: 'vo1', durationMs: 4000, words, lang: 'vi', duckVideo: 0.2 }));
+    expect(getVoiceover(p)).toBeNull();
+    expect((p.tracks.find((t) => t.kind === 'video')!.items[0] as { volume: number }).volume).toBe(1);
+    expect(p.disclosure.aiVoice).toBe(false);
+  });
+});
+
+describe('splitScript', () => {
+  it('splits by sentence and keeps chunks under the limit', () => {
+    expect(splitScript('Bố về rồi. Con mèo chạy ra!  Nó kêu meo meo?', 20)).toEqual(['Bố về rồi.', 'Con mèo chạy ra!', 'Nó kêu meo meo?']);
+    expect(splitScript('One. Two. Three.', 200)).toEqual(['One. Two. Three.']);
+  });
+  it('splits a long sentence at commas, then spaces', () => {
+    const parts = splitScript('a'.repeat(15) + ', ' + 'b'.repeat(15) + ' ' + 'c'.repeat(15), 20);
+    expect(parts).toEqual(['a'.repeat(15) + ',', 'b'.repeat(15), 'c'.repeat(15)]);
+  });
+  it('drops empty lines and extra spaces', () => {
+    expect(splitScript('\n\n  Xin   chào.\n\n', 100)).toEqual(['Xin chào.']);
+  });
+});
