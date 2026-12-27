@@ -25,7 +25,7 @@ OUT="$(mktemp -d)/test.wav"
 import sys, time
 from vieneu import Vieneu
 t = time.time()
-tts = Vieneu()
+tts = Vieneu(mode="v3turbo")
 audio = tts.infer(text="Xin chào, đây là giọng đọc của Video Studio.")
 tts.save(audio, sys.argv[1])
 print(f"    ok in {time.time() - t:.1f} s -> {sys.argv[1]}")

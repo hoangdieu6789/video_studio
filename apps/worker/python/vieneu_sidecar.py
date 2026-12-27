@@ -27,7 +27,8 @@ def main():
     sys.stdout = sys.stderr
     from vieneu import Vieneu
 
-    tts = Vieneu()
+    # Pin v3 Turbo: its weights and preset voices are Apache-2.0 (older 0.3B GGUF builds are non-commercial).
+    tts = Vieneu(mode="v3turbo")
     voices = {}
     sys.stdout = real_stdout
     reply({"ok": True, "ready": True})
