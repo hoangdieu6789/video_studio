@@ -26,11 +26,12 @@ export function StatusPanel({ initialHealth, initialJobs }: { initialHealth: Hea
   // Show running/waiting jobs, plus failures from the last 30 minutes.
   const recent = now - 30 * 60_000;
   const jobs = live.jobs.filter((j) => j.status === 'queued' || j.status === 'running' || (j.status === 'failed' && Date.parse(j.updatedAt) > recent)).slice(0, 5);
-  const checks: { key: 'health.worker' | 'health.ffmpeg' | 'health.whisper' | 'health.claude' | 'health.gemini'; ok: boolean; optional?: boolean; hint?: string }[] = [
+  const checks: { key: 'health.worker' | 'health.ffmpeg' | 'health.whisper' | 'health.claude' | 'health.gemini' | 'health.voicesVi'; ok: boolean; optional?: boolean; hint?: string }[] = [
     { key: 'health.worker', ok: health.worker, hint: health.worker ? undefined : t('health.workerHint') },
     { key: 'health.ffmpeg', ok: health.ffmpeg },
     { key: 'health.whisper', ok: health.whisper },
     { key: 'health.claude', ok: health.claude },
+    { key: 'health.voicesVi', ok: health.voicesVi, optional: true, hint: health.voicesVi ? undefined : 'scripts/setup-voices.sh' },
     { key: 'health.gemini', ok: health.gemini, optional: true },
   ];
   return (

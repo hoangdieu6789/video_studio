@@ -61,7 +61,7 @@ describe('makeVoiceover', () => {
     const r = await makeVoiceover(c, { projectId: p.id, text: 'Bố về rồi. Con mèo chạy ra đón!', voiceId: 'vieneu:Trúc Ly', lang: 'vi', speed: 1.1, duck: true });
     expect(synth).toEqual([{ engine: 'vieneu', text: 'Bố về rồi. Con mèo chạy ra đón!', voice: 'Trúc Ly' }]);
     const asset = store.assets.get(r.assetId)!;
-    expect(asset).toMatchObject({ kind: 'audio', status: 'ready', durationMs: 3500, hasAudio: true });
+    expect(asset).toMatchObject({ kind: 'audio', origin: 'voice', status: 'ready', durationMs: 3500, hasAudio: true });
     expect(asset.originalPath).toBe(path.join(paths.voice, `${r.assetId}.wav`));
     expect(fs.existsSync(asset.originalPath)).toBe(true);
     expect(getVoiceover(r.timeline)?.assetId).toBe(r.assetId);

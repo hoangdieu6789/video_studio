@@ -46,7 +46,7 @@ async function askClaude(prompt: string, schema: Record<string, unknown>, cwd: s
 const publishCtx = { store, fetch, google: { clientId: config.googleClientId, clientSecret: config.googleClientSecret }, now: () => Date.now() };
 
 const vieneu = new VieneuSidecar(config.vieneuPython);
-const kokoro = new KokoroEngine();
+const kokoro = new KokoroEngine(path.join(config.dataDir, 'tools', 'models'));
 
 /** Word timings of a generated voice file (whisper, language known). */
 async function voiceWords(wav: string, lang: 'vi' | 'en') {

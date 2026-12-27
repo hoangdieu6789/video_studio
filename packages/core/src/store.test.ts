@@ -146,3 +146,12 @@ describe('assets.create with a path from the id', () => {
     expect(a.originalPath).toBe(`/data/voice/${a.id}.wav`);
   });
 });
+
+describe('asset origin', () => {
+  it('marks files the app made (voice-overs) so the library can hide them', () => {
+    const imported = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/a.mov' });
+    const voice = store.assets.create({ name: 'v', kind: 'audio', originalPath: '/v.wav', origin: 'voice' });
+    expect(imported.origin).toBe('import');
+    expect(store.assets.get(voice.id)?.origin).toBe('voice');
+  });
+});

@@ -241,6 +241,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@huggingface/transformers':
+        specifier: 3.8.1
+        version: 3.8.1
       '@remotion/bundler':
         specifier: 4.0.551
         version: 4.0.551(@swc/helpers@0.5.24)(lightningcss@1.33.0)(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5517,6 +5520,7 @@ snapshots:
   '@swc/helpers@0.5.23':
     dependencies:
       tslib: 2.9.1
+    optional: true
 
   '@swc/helpers@0.5.24': {}
 

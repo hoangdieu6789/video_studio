@@ -31,7 +31,8 @@ export function LibraryClient({ initialAssets }: { initialAssets: Asset[] }) {
   const t = useT();
   const router = useRouter();
   const live = useLive({ assets: initialAssets });
-  const assets = live.connected ? live.assets : initialAssets;
+  // Voice-overs the app made belong to their project, not the library.
+  const assets = (live.connected ? live.assets : initialAssets).filter((a) => a.origin !== 'voice');
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);

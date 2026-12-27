@@ -42,7 +42,7 @@ export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promi
   const row = ctx.store.projects.get(req.projectId);
   if (!row) throw new Error(`no project ${req.projectId}`);
 
-  const asset = ctx.store.assets.create({ name: `Voice · ${voice.name} · ${row.name}`.slice(0, 120), kind: 'audio', originalPath: (id) => path.join(ctx.paths.voice, `${id}.wav`) });
+  const asset = ctx.store.assets.create({ name: `Voice · ${voice.name} · ${row.name}`.slice(0, 120), kind: 'audio', origin: 'voice', originalPath: (id) => path.join(ctx.paths.voice, `${id}.wav`) });
   const out = asset.originalPath;
   const parts: string[] = [];
   fs.mkdirSync(ctx.paths.voice, { recursive: true });

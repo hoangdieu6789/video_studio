@@ -25,6 +25,12 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   simple local rules are used and the page says so.
 - **Edit by chat**: ask Claude ("bigger captions, cut the first 2 s"); it returns checked edit
   operations, applied to the timeline and undoable. Uses your own `claude` login (`claude` -> `/login`).
+- **Voice-over** with free built-in voices that run on this Mac (no API key):
+  [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) v3 Turbo for Vietnamese (22 voices, North /
+  Central / South, also reads English) and [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M)
+  for English (9 voices). Both are Apache-2.0, so monetized videos are fine. Captions follow the voice
+  (your spelling, whisper timings); the clips' own sound is lowered; the AI voice label is turned on.
+  About 1-3 s for a 7 s voice-over after the first load.
 - **Publish**: YouTube Shorts upload through the official API (with the AI label and scheduling).
   TikTok, Instagram and Facebook: the app makes the caption and opens the upload page; you post and
   click "I posted it" (TikTok's API only allows private posts for personal tools).
@@ -49,6 +55,13 @@ open http://localhost:4700
 ```
 
 Data goes to `~/VideoStudio` (change with `VS_DATA_DIR`).
+
+Vietnamese voices need a one-time install (Python venv + ~1 GB model, needs `brew install uv`).
+English voices download by themselves (~90 MB) the first time you use them:
+
+```sh
+scripts/setup-voices.sh
+```
 
 Captions need whisper.cpp and a multilingual model:
 

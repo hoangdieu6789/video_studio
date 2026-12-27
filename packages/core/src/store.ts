@@ -13,6 +13,8 @@ export interface Asset {
   id: string;
   name: string;
   kind: MediaKind;
+  /** 'import': the user's file. 'voice': a voice-over the app made (hidden in the library). */
+  origin: 'import' | 'voice';
   status: AssetStatus;
   originalPath: string;
   proxyPath: string | null;
@@ -100,6 +102,7 @@ const MIGRATIONS = [
      seq INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL, role TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL);
    CREATE INDEX chat_messages_project ON chat_messages(project_id, seq);`,
   PUBLISHING_MIGRATION,
+  `ALTER TABLE assets ADD COLUMN origin TEXT NOT NULL DEFAULT 'import';`,
 ];
 
 const now = () => new Date().toISOString();
@@ -110,6 +113,7 @@ function toAsset(r: Row): Asset {
     id: r.id as string,
     name: r.name as string,
     kind: r.kind as MediaKind,
+    origin: ((r.origin as string) ?? 'import') as Asset['origin'],
     status: r.status as AssetStatus,
     originalPath: r.original_path as string,
     proxyPath: (r.proxy_path as string) ?? null,
@@ -161,11 +165,11 @@ export function openStore(file: string) {
 
   const assets = {
     /** `originalPath` can be built from the new id (for files the app writes itself). */
-    create(input: { name: string; kind: MediaKind; originalPath: string | ((id: string) => string) }): Asset {
+    create(input: { name: string; kind: MediaKind; originalPath: string | ((id: string) => string); origin?: Asset['origin'] }): Asset {
       const id = randomUUID();
       const original = typeof input.originalPath === 'function' ? input.originalPath(id) : input.originalPath;
-      db.prepare('INSERT INTO assets (id, name, kind, status, original_path, created_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-        id, input.name, input.kind, 'importing', original, now(), nextSeq(),
+      db.prepare('INSERT INTO assets (id, name, kind, status, original_path, created_at, seq, origin) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+        id, input.name, input.kind, 'importing', original, now(), nextSeq(), input.origin ?? 'import',
       );
       return assets.get(id)!;
     },

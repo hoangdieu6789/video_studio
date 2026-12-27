@@ -106,11 +106,17 @@ type KokoroModel = { generate: (text: string, o: { voice: string }) => Promise<{
 export class KokoroEngine {
   private model: Promise<KokoroModel> | null = null;
 
+  /** `cacheDir`: where the model is kept (default would be inside node_modules, lost on reinstall). */
+  constructor(private cacheDir: string) {}
+
   private load(): Promise<KokoroModel> {
     if (!this.model) {
-      this.model = import('kokoro-js').then(
-        ({ KokoroTTS }) => KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' }) as unknown as Promise<KokoroModel>,
-      );
+      this.model = (async () => {
+        const { env } = await import('@huggingface/transformers');
+        env.cacheDir = this.cacheDir;
+        const { KokoroTTS } = await import('kokoro-js');
+        return (await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' })) as unknown as KokoroModel;
+      })();
       this.model.catch(() => {
         this.model = null;
       });
