@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { CircleDollarSign, Clock, Eye, Plus, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
-import { goalProgress } from '@vs/core';
+import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
+import { goalProgress, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
 import { StatusPanel } from '@/components/StatusPanel';
 import { checkHealth } from '@/lib/health';
@@ -9,22 +9,58 @@ import { formatCompact, formatDuration } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Dashboard() {
+const PERIODS = [7, 28, 90] as const;
+const usd = (n: number, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n);
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** Request time (server component, rendered per request). */
+const requestTime = () => Date.now();
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const { t, locale } = await getT();
+  const { period } = await searchParams;
+  const periodDays = PERIODS.find((p) => String(p) === period) ?? 28;
   const s = store();
+  const now = requestTime();
   const renders = s.renders.list().slice(0, 6);
   const projects = new Map(s.projects.list().map((p) => [p.id, p.name]));
-  // Channel stats arrive with the publishing milestone (M4); until then the tracker starts at zero.
-  const goal = goalProgress({ subscribers: 0, shortsViews90d: 0, watchHours12m: 0 }, new Date());
-
+  const styles = new Map(s.renders.list().map((r) => [r.id, r.style]));
+  const yt = s.accounts.list().find((a) => a.platform === 'youtube');
+  const summary = summarize({
+    now,
+    periodDays,
+    posts: s.posts.list({ limit: 1000 }),
+    latestMetrics: s.metrics.latest(),
+    styleOf: (p) => styles.get(p.renderId) ?? 'clean',
+    money: s.money.totals(isoDay(now - periodDays * 864e5), isoDay(now)),
+    // Until the audience split is read from Analytics, assume half of revenue is from US viewers.
+    usShare: 0.5,
+    channels: yt ? s.channels.history(yt.id) : [],
+  });
+  const ch = summary.channel;
+  const goal = goalProgress(
+    {
+      subscribers: ch?.subscribers ?? 0,
+      shortsViews90d: ch?.shortsViews90d ?? 0,
+      watchHours12m: ch?.watchHours12m ?? 0,
+      subscribersPerDay: ch?.subscribersPerDay,
+      shortsViewsPerDay: ch?.shortsViewsPerDay,
+    },
+    new Date(),
+  );
+  const k = summary.kpis;
   const kpis = [
-    { key: 'dash.views', icon: Eye },
-    { key: 'dash.followers', icon: UserPlus },
-    { key: 'dash.watch', icon: Clock },
-    { key: 'dash.revenue', icon: CircleDollarSign },
-    { key: 'dash.cost', icon: Wallet },
-    { key: 'dash.profit', icon: TrendingUp },
+    { key: 'dash.views', icon: Eye, value: formatCompact(k.views, locale) },
+    { key: 'dash.followers', icon: UserPlus, value: formatCompact(k.newFollowers, locale) },
+    { key: 'dash.posts', icon: Clapperboard, value: String(k.posts) },
+    { key: 'dash.revenue', icon: CircleDollarSign, value: usd(k.revenue, locale) },
+    { key: 'dash.cost', icon: Wallet, value: usd(k.cost, locale) },
+    { key: 'dash.profit', icon: TrendingUp, value: usd(k.profit, locale) },
   ] as const;
+  const groups = [
+    { title: t('dash.compare.style'), rows: summary.byStyle.map((g) => ({ ...g, label: t(`style.${g.key}` as never) })) },
+    { title: t('dash.compare.lang'), rows: summary.byLang.map((g) => ({ ...g, label: g.key === 'vi' ? 'Tiếng Việt' : 'English' })) },
+    { title: t('dash.compare.platform'), rows: summary.byPlatform.map((g) => ({ ...g, label: g.key[0]!.toUpperCase() + g.key.slice(1) })) },
+  ];
 
   return (
     <Page>
@@ -44,18 +80,41 @@ export default async function Dashboard() {
       />
 
       <section aria-label="KPIs" className="mb-6">
+        <nav className="mb-3 flex gap-1" aria-label="Period">
+          {PERIODS.map((p) => (
+            <Link
+              key={p}
+              href={`/?period=${p}`}
+              aria-current={p === periodDays ? 'page' : undefined}
+              className={`rounded-lg px-3 py-1.5 text-sm ${p === periodDays ? 'bg-primary/15 text-primary' : 'text-muted hover:text-fg'}`}
+            >
+              {t(`dash.period.${p}d` as never)}
+            </Link>
+          ))}
+        </nav>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {kpis.map(({ key, icon: Icon }) => (
-            <div key={key} className="panel p-4">
+          {kpis.map((kpi) => (
+            <div key={kpi.key} className="panel p-4">
               <div className="flex items-center justify-between text-muted">
-                <span className="text-xs font-medium">{t(key)}</span>
-                <Icon size={16} aria-hidden />
+                <span className="text-xs font-medium">{t(kpi.key)}</span>
+                <kpi.icon size={16} aria-hidden />
               </div>
-              <div className="mt-2 text-2xl font-bold tabular-nums">—</div>
+              <div className={`mt-2 text-2xl font-bold tabular-nums ${kpi.key === 'dash.profit' && k.profit < 0 ? 'text-danger' : ''}`}>{kpi.value}</div>
+              {kpi.key === 'dash.profit' ? (
+                <div className="mt-1 flex items-center gap-1 text-[11px] text-muted" title={t('dash.tax')}>
+                  <Landmark size={11} aria-hidden /> −{usd(k.tax, locale)}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
-        <p className="mt-3 text-sm text-muted">{t('dash.noChannels')}</p>
+        {!yt ? (
+          <p className="mt-3 text-sm text-muted">
+            <Link href="/settings" className="underline hover:text-fg">
+              {t('dash.connect')}
+            </Link>
+          </p>
+        ) : null}
       </section>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -85,6 +144,77 @@ export default async function Dashboard() {
         </section>
 
         <StatusPanel initialHealth={checkHealth()} initialJobs={s.jobs.list({ limit: 8 })} />
+
+        <section className="panel p-5 lg:col-span-2" aria-labelledby="compare">
+          <h2 id="compare" className="mb-4 font-semibold">
+            {t('dash.compare')}
+          </h2>
+          {k.posts === 0 ? (
+            <p className="text-sm text-muted">{t('dash.compare.empty')}</p>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-3">
+              {groups.map((g) => {
+                const max = Math.max(1, ...g.rows.map((r) => r.avgViews));
+                return (
+                  <div key={g.title}>
+                    <h3 className="label mb-2">{g.title}</h3>
+                    <ul className="space-y-2">
+                      {g.rows.map((r) => (
+                        <li key={r.key} className="text-sm">
+                          <div className="mb-1 flex justify-between gap-2">
+                            <span className="truncate">{r.label}</span>
+                            <span className="shrink-0 text-xs tabular-nums text-muted">{t('dash.avgViews', { n: formatCompact(r.avgViews, locale) })}</span>
+                          </div>
+                          <ProgressBar value={r.avgViews / max} label={r.label} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="panel p-5" aria-labelledby="top">
+          <h2 id="top" className="mb-4 font-semibold">
+            {t('dash.top')}
+          </h2>
+          {summary.top.length === 0 ? (
+            <p className="text-sm text-muted">{t('dash.compare.empty')}</p>
+          ) : (
+            <ol className="space-y-3">
+              {summary.top.map(({ post, views }, i) => (
+                <li key={post.id} className="flex items-center gap-3 text-sm">
+                  <span className="w-4 tabular-nums text-muted">{i + 1}</span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/renders/${post.renderId}/file?variant=thumb`} alt="" className="h-12 w-7 rounded bg-black object-cover" />
+                  <a href={post.remoteUrl ?? '/publish'} className="min-w-0 flex-1 truncate hover:text-primary" target={post.remoteUrl ? '_blank' : undefined} rel="noreferrer">
+                    {post.title}
+                  </a>
+                  <span className="tabular-nums text-muted">{formatCompact(views, locale)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {summary.attention.length ? (
+          <section className="panel p-5 lg:col-span-3" aria-labelledby="attention">
+            <h2 id="attention" className="mb-3 flex items-center gap-2 font-semibold text-warn">
+              <AlertTriangle size={16} aria-hidden /> {t('dash.attention')}
+            </h2>
+            <ul className="space-y-1 text-sm">
+              {summary.attention.slice(0, 5).map((p) => (
+                <li key={p.id}>
+                  <Link href="/publish" className="hover:text-primary">
+                    {p.title} · <span className="capitalize text-muted">{p.platform}</span> · {t(`pub.status.${p.status}`)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section className="panel p-5 lg:col-span-3" aria-labelledby="recent">
           <h2 id="recent" className="mb-4 font-semibold">
