@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, Sparkles, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
-import { goalProgress, summarize } from '@vs/core';
+import { goalProgress, moneyMilestones, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
+import { MoneyMilestones } from '@/components/MoneyMilestones';
 import { StatusPanel } from '@/components/StatusPanel';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { setupSteps } from '@/lib/setup';
@@ -46,6 +47,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       watchHours12m: ch?.watchHours12m ?? 0,
       subscribersPerDay: ch?.subscribersPerDay,
       shortsViewsPerDay: ch?.shortsViewsPerDay,
+    },
+    new Date(),
+  );
+  const tiktok = s.audience.latest('tiktok');
+  const milestones = moneyMilestones(
+    {
+      subscribers: ch?.subscribers ?? 0,
+      shortsViews90d: ch?.shortsViews90d ?? 0,
+      watchHours12m: ch?.watchHours12m ?? 0,
+      subscribersPerDay: ch?.subscribersPerDay,
+      shortsViewsPerDay: ch?.shortsViewsPerDay,
+      tiktokFollowers: tiktok?.followers,
+      tiktokFollowersPerDay: tiktok?.perDay ?? undefined,
     },
     new Date(),
   );
@@ -131,6 +145,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </p>
         ) : null}
       </section>
+
+      <MoneyMilestones milestones={milestones} tiktok={tiktok?.followers ?? null} t={t} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="panel p-5 lg:col-span-2" aria-labelledby="goal">

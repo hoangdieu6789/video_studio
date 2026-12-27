@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { yppRequirements, goalProgress } from './goals.ts';
+import { yppRequirements, goalProgress, moneyMilestones, shortsPoolOk } from './goals.ts';
 
 describe('yppRequirements', () => {
   it('uses the current thresholds before 2027-02-01', () => {
@@ -33,5 +33,35 @@ describe('goalProgress', () => {
 
   it('has no ETA without a pace', () => {
     expect(goalProgress({ subscribers: 0, shortsViews90d: 0, watchHours12m: 0 }, new Date('2026-12-27')).etaDays).toBeNull();
+  });
+});
+
+describe('moneyMilestones', () => {
+  const at = new Date('2027-03-01');
+  it('lists the programs a Vietnam-based creator can reach, nearest first in a fixed order', () => {
+    const m = moneyMilestones({ subscribers: 120, shortsViews90d: 400_000, watchHours12m: 10, subscribersPerDay: 4, shortsViewsPerDay: 5000, tiktokFollowers: 150, tiktokFollowersPerDay: 10 }, at);
+    expect(m.map((x) => x.id)).toEqual(['tiktok_cap', 'tiktok_shop', 'yt_lower', 'ypp', 'brand']);
+    expect(m[0]).toMatchObject({ ratio: 0.75, etaDays: 5, done: false });
+    expect(m[1]).toMatchObject({ etaDays: 85 });
+    // lower tier: 380 subs at 4/day = 95 days; 2.6M views at 5k/day = 520 days; slowest of the pair
+    expect(m[2]!.etaDays).toBe(520);
+    expect(m[2]!.ratio).toBeCloseTo(400_000 / 3_000_000);
+    expect(m[3]!.ratio).toBeCloseTo(400_000 / 20_000_000);
+  });
+
+  it('says the TikTok count is unknown when it was never entered', () => {
+    const m = moneyMilestones({ subscribers: 0, shortsViews90d: 0, watchHours12m: 0 }, at);
+    expect(m[0]).toMatchObject({ id: 'tiktok_cap', known: false, etaDays: null });
+  });
+
+  it('marks brand-deal tier from the biggest audience on any platform', () => {
+    const m = moneyMilestones({ subscribers: 12_000, shortsViews90d: 0, watchHours12m: 0, tiktokFollowers: 3000 }, at);
+    expect(m.find((x) => x.id === 'brand')).toMatchObject({ done: true, ratio: 1 });
+    expect(m.find((x) => x.id === 'tiktok_shop')).toMatchObject({ done: true });
+  });
+
+  it('tells when a YPP channel misses the 10M/90 days Shorts pool', () => {
+    expect(shortsPoolOk(9_000_000)).toBe(false);
+    expect(shortsPoolOk(10_000_000)).toBe(true);
   });
 });

@@ -168,3 +168,13 @@ describe('custom voices', () => {
     expect(store.voices.get(v.id)).toBeNull();
   });
 });
+
+describe('audience (hand-entered follower counts)', () => {
+  it('keeps one count per platform per day and gives the latest plus the daily pace', () => {
+    expect(store.audience.latest('tiktok')).toBeNull();
+    store.audience.record('tiktok', 100, '2027-01-01');
+    store.audience.record('tiktok', 120, '2027-01-01');
+    store.audience.record('tiktok', 400, '2027-01-11');
+    expect(store.audience.latest('tiktok')).toEqual({ followers: 400, day: '2027-01-11', perDay: 28 });
+  });
+});
