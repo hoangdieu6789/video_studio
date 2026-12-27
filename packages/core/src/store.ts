@@ -40,7 +40,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone';
 
 export interface Job {
   id: string;
@@ -103,7 +103,22 @@ const MIGRATIONS = [
    CREATE INDEX chat_messages_project ON chat_messages(project_id, seq);`,
   PUBLISHING_MIGRATION,
   `ALTER TABLE assets ADD COLUMN origin TEXT NOT NULL DEFAULT 'import';`,
+  `CREATE TABLE custom_voices (
+     id TEXT PRIMARY KEY, name TEXT NOT NULL, gender TEXT NOT NULL, status TEXT NOT NULL, ref_path TEXT NOT NULL,
+     preview_path TEXT, error TEXT, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
 ];
+
+export interface CustomVoiceRow {
+  id: string;
+  name: string;
+  gender: 'female' | 'male';
+  status: 'processing' | 'ready' | 'failed';
+  /** The cleaned reference clip (WAV) once processed; the upload before that. */
+  refPath: string;
+  previewPath: string | null;
+  error: string | null;
+  createdAt: string;
+}
 
 const now = () => new Date().toISOString();
 type Row = Record<string, unknown>;
@@ -368,7 +383,48 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, jobs, renders, transcripts, chat, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  const toVoice = (r: Row): CustomVoiceRow => ({
+    id: r.id as string,
+    name: r.name as string,
+    gender: r.gender as CustomVoiceRow['gender'],
+    status: r.status as CustomVoiceRow['status'],
+    refPath: r.ref_path as string,
+    previewPath: (r.preview_path as string) ?? null,
+    error: (r.error as string) ?? null,
+    createdAt: r.created_at as string,
+  });
+  const VOICE_COLUMNS: Record<string, string> = { status: 'status', refPath: 'ref_path', previewPath: 'preview_path', error: 'error', name: 'name' };
+  const voices = {
+    create(input: { name: string; gender: CustomVoiceRow['gender']; refPath: string | ((id: string) => string) }): CustomVoiceRow {
+      const id = randomUUID();
+      const ref = typeof input.refPath === 'function' ? input.refPath(id) : input.refPath;
+      db.prepare('INSERT INTO custom_voices (id, name, gender, status, ref_path, created_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+        id, input.name, input.gender, 'processing', ref, now(), nextSeq(),
+      );
+      return voices.get(id)!;
+    },
+    get(id: string): CustomVoiceRow | null {
+      const r = db.prepare('SELECT * FROM custom_voices WHERE id = ?').get(id) as Row | undefined;
+      return r ? toVoice(r) : null;
+    },
+    list(): CustomVoiceRow[] {
+      return (db.prepare('SELECT * FROM custom_voices ORDER BY seq DESC').all() as Row[]).map(toVoice);
+    },
+    update(id: string, patch: Partial<Pick<CustomVoiceRow, 'status' | 'refPath' | 'previewPath' | 'error' | 'name'>>): void {
+      const sets: string[] = [];
+      const values: (string | null)[] = [];
+      for (const [k, v] of Object.entries(patch)) {
+        sets.push(`${VOICE_COLUMNS[k]} = ?`);
+        values.push(v as string | null);
+      }
+      if (sets.length) db.prepare(`UPDATE custom_voices SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
+    },
+    remove(id: string): void {
+      db.prepare('DELETE FROM custom_voices WHERE id = ?').run(id);
+    },
+  };
+
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;

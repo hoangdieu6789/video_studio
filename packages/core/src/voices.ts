@@ -19,6 +19,10 @@ export interface Voice {
   accent: string;
   style: 'natural' | 'story' | 'news' | 'reading';
   recommended?: boolean;
+  /** A voice the user cloned from their own recording. */
+  custom?: boolean;
+  /** Reference clip for cloned voices. */
+  refAudio?: string;
 }
 
 const vn = (name: string, gender: Voice['gender'], accent: string, style: Voice['style'], recommended = false): Voice => ({
@@ -110,6 +114,8 @@ export interface VieneuRequest {
   text: string;
   voice: string;
   out: string;
+  /** Cloned voices: the reference clip (the sidecar enrolls it once). */
+  refAudio?: string;
 }
 
 export interface VieneuReply {
@@ -121,7 +127,29 @@ export interface VieneuReply {
 }
 
 export function vieneuRequest(r: VieneuRequest): string {
-  return `${JSON.stringify(r)}\n`;
+  const { refAudio, ...rest } = r;
+  return `${JSON.stringify(refAudio ? { ...rest, ref_audio: refAudio } : rest)}\n`;
+}
+
+/** A voice the user cloned (VieNeu-TTS from a 5-15 s recording); speaks both languages. */
+export function customVoice(row: { id: string; name: string; gender: 'female' | 'male'; refPath: string }): Voice {
+  const id = `custom:${row.id}`;
+  return { id, engine: 'vieneu', engineVoice: id, name: row.name, langs: ['vi', 'en'], gender: row.gender, accent: 'mine', style: 'natural', custom: true, refAudio: row.refPath };
+}
+
+/** Sentences to read for a clone: varied sounds, about 8-10 s. */
+export const CLONE_PROMPTS = {
+  vi: 'Xin chào, tôi đang ghi âm giọng nói của mình. Hôm nay trời đẹp, con mèo nằm phơi nắng ngoài hiên, còn tôi thì ngồi kể chuyện cho mọi người nghe.',
+  en: 'Hello, I am recording my own voice. Today the weather is lovely, the cat is lying in the sun, and I am sitting here telling you a little story.',
+};
+
+/**
+ * ffmpeg: turn a recording into the reference clip: mono 48 kHz WAV, level loudness, max 15 s.
+ * Only filters that Remotion's bundled ffmpeg has (no highpass/silenceremove); VieNeu denoises
+ * the reference itself.
+ */
+export function cloneRefArgs(input: string, out: string): string[] {
+  return ['-y', '-i', input, '-vn', '-af', 'loudnorm=I=-18:TP=-2', '-t', '15', '-ar', '48000', '-ac', '1', out];
 }
 
 /** A reply line from the sidecar, or null for log lines. */
