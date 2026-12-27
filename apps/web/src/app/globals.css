@@ -24,6 +24,25 @@
   color-scheme: dark;
 }
 
+/* Light theme: same token names, so every component follows (toggle in the sidebar). */
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f6f7fb;
+  --color-panel: #ffffff;
+  --color-card: #eef1f6;
+  --color-card-hover: #e4e8f0;
+  --color-line: rgb(15 23 42 / 0.1);
+  --color-fg: #0f172a;
+  --color-muted: #5b6577;
+  --color-primary: #db2777;
+  --color-primary-hover: #be185d;
+  --color-on-primary: #ffffff;
+  --color-accent: #2563eb;
+  --color-ok: #047857;
+  --color-warn: #b45309;
+  --color-danger: #dc2626;
+}
+
 html,
 body {
   background: var(--color-bg);

@@ -2,6 +2,7 @@ import 'server-only';
 import fs from 'node:fs';
 import { cookies } from 'next/headers';
 import { dataPaths, loadConfig, loadWorkspaceEnv, openStore, type Store } from '@vs/core';
+import { THEME_COOKIE, themeFrom, type Theme } from './theme.ts';
 import { isLocale, LOCALE_COOKIE, translate, type Locale, type MessageKey } from './i18n/translate.ts';
 
 const g = globalThis as unknown as { __vsStore?: Store; __vsStoreFn?: typeof openStore };
@@ -21,6 +22,10 @@ export function store(): Store {
     g.__vsStoreFn = openStore;
   }
   return g.__vsStore;
+}
+
+export async function getTheme(): Promise<Theme> {
+  return themeFrom((await cookies()).get(THEME_COOKIE)?.value);
 }
 
 export async function getLocale(): Promise<Locale> {

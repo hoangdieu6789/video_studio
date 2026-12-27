@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Player } from '@remotion/player';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Layers, Loader2, Redo2, Scissors, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
+import { Player, type PlayerRef } from '@remotion/player';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Keyboard, Layers, Loader2, Redo2, Scissors, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
 import type { Asset, RenderRow } from '@vs/core';
 import {
   STYLE_IDS,
@@ -31,6 +31,8 @@ import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
 import { ChatPanel } from './ChatPanel';
 import { VoicePanel } from './VoicePanel';
+import { ShortcutsHelp } from './ShortcutsHelp';
+import { shortcutFor } from '@/lib/shortcuts';
 import { MusicPanel } from './MusicPanel';
 import { VariantsDialog } from './VariantsDialog';
 
@@ -73,17 +75,47 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
     return () => clearTimeout(id);
   }, [project, note, t]);
 
-  // Keyboard: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z redo.
+  // Keyboard shortcuts (see lib/shortcuts.ts). Actions read the latest state through a ref.
+  const playerRef = useRef<PlayerRef>(null);
+  const [showKeys, setShowKeys] = useState(false);
+  const actions = useRef<{ save: () => void; exportVideo: () => void }>({ save: () => {}, exportVideo: () => {} });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
-      if ((e.target as HTMLElement).closest('input, textarea')) return;
+      const tag = (e.target as HTMLElement | null)?.tagName ?? 'BODY';
+      const cut = shortcutFor({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, targetTag: tag });
+      if (!cut) return;
+      // Space on a focused button should still press the button.
+      if (cut === 'playPause' && tag === 'BUTTON') return;
       e.preventDefault();
-      setHistory((h) => (e.shiftKey ? redo(h) : undo(h)));
+      const player = playerRef.current;
+      const fps = history.present.fps;
+      const seek = (delta: number) => player && player.seekTo(Math.max(0, player.getCurrentFrame() + delta));
+      switch (cut) {
+        case 'undo':
+          return setHistory((h) => undo(h));
+        case 'redo':
+          return setHistory((h) => redo(h));
+        case 'playPause':
+          return player?.toggle();
+        case 'stepBack':
+          return seek(-1);
+        case 'stepForward':
+          return seek(1);
+        case 'jumpBack':
+          return seek(-fps);
+        case 'jumpForward':
+          return seek(fps);
+        case 'save':
+          return actions.current.save();
+        case 'export':
+          return actions.current.exportVideo();
+        case 'help':
+          return setShowKeys((v) => !v);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [history.present.fps]);
 
   // Assets made after the page loaded (e.g. a new voice-over) arrive through the live feed.
   const allAssets = useMemo(() => {
@@ -149,6 +181,16 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
     if (!res.ok) setError(t('common.error', { msg: (await res.json()).error }));
   }
 
+  useEffect(() => {
+    actions.current = {
+      save: () => {
+        setSave('saving');
+        void saveNow().then(() => setSave('saved'));
+      },
+      exportVideo: () => void exportVideo(),
+    };
+  });
+
   const clips = project.tracks.find((tr) => tr.kind === 'video')?.items ?? [];
   const durationFrames = projectDurationFrames(project);
 
@@ -178,6 +220,9 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
             <Layers size={16} aria-hidden /> <span className="max-xl:hidden">{t('variants.title')}</span>
           </Link>
         ) : null}
+        <button type="button" className="btn-ghost px-3" onClick={() => setShowKeys(true)} aria-label={t('keys.title')} title={t('keys.title') + ' (?)'}>
+          <Keyboard size={16} aria-hidden />
+        </button>
         <button type="button" className="btn-ghost" disabled={clips.length === 0} onClick={() => setShowVariants(true)}>
           <Sparkles size={16} className="text-primary" aria-hidden /> <span className="max-xl:hidden">{t('variants.button')}</span>
         </button>
@@ -187,6 +232,7 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
         </button>
       </header>
 
+      {showKeys ? <ShortcutsHelp onClose={() => setShowKeys(false)} /> : null}
       {showVariants ? <VariantsDialog projectId={parentId ?? project.id} defaultLang={project.captions?.lang ?? 'vi'} onClose={() => setShowVariants(false)} /> : null}
       {error ? (
         <p role="alert" className="mx-6 mt-3 rounded-lg bg-danger/10 px-4 py-2 text-sm text-danger">
@@ -198,6 +244,7 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-black/30 p-6">
           <div className="aspect-[9/16] h-full max-h-[78vh] max-w-full overflow-hidden rounded-2xl border border-line bg-black shadow-2xl">
             <Player
+              ref={playerRef}
               component={Main}
               inputProps={inputProps}
               durationInFrames={Math.max(1, durationFrames)}

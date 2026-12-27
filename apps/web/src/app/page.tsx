@@ -3,6 +3,8 @@ import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, Spa
 import { goalProgress, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
 import { StatusPanel } from '@/components/StatusPanel';
+import { SetupChecklist } from '@/components/SetupChecklist';
+import { setupSteps } from '@/lib/setup';
 import { checkHealth } from '@/lib/health';
 import { getT, store } from '@/lib/server';
 import { formatCompact, formatDuration } from '@/lib/format';
@@ -47,6 +49,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     },
     new Date(),
   );
+  const health = checkHealth();
+  const setup = setupSteps(health, {
+    assets: s.assets.list().filter((a) => a.origin === 'import').length,
+    projects: projects.size,
+    renders: s.renders.list().length,
+    accounts: s.accounts.list().length,
+    posts: s.posts.list({ limit: 1 }).length,
+  });
   const k = summary.kpis;
   const kpis = [
     { key: 'dash.views', icon: Eye, value: formatCompact(k.views, locale) },
@@ -81,6 +91,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         }
       />
+
+      <SetupChecklist setup={setup} t={t} />
 
       <section aria-label="KPIs" className="mb-6">
         <nav className="mb-3 flex gap-1" aria-label="Period">
@@ -146,7 +158,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-xs text-warn">{t('dash.goal.change')}</p>
         </section>
 
-        <StatusPanel initialHealth={checkHealth()} initialJobs={s.jobs.list({ limit: 8 })} />
+        <StatusPanel initialHealth={health} initialJobs={s.jobs.list({ limit: 8 })} />
 
         <section className="panel p-5 lg:col-span-2" aria-labelledby="compare">
           <h2 id="compare" className="mb-4 font-semibold">

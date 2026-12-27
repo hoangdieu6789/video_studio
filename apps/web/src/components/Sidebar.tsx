@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Clapperboard, FolderOpen, Images, Languages, LayoutDashboard, Send, Settings, Sparkles } from 'lucide-react';
+import { Clapperboard, FolderOpen, Images, Languages, LayoutDashboard, Moon, Send, Settings, Sparkles, Sun } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { LOCALE_COOKIE } from '@/lib/i18n/translate';
+import { THEME_COOKIE, type Theme } from '@/lib/theme';
 import type { MessageKey } from '@/lib/i18n/en';
 
 const NAV: { href: string; key: MessageKey; icon: typeof LayoutDashboard; soon?: boolean }[] = [
@@ -16,11 +18,18 @@ const NAV: { href: string; key: MessageKey; icon: typeof LayoutDashboard; soon?:
   { href: '/settings', key: 'nav.settings', icon: Settings },
 ];
 
-export function Sidebar() {
+export function Sidebar({ initialTheme }: { initialTheme: Theme }) {
   const pathname = usePathname();
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const switchTheme = () => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+    setTheme(next);
+  };
   const switchLocale = () => {
     document.cookie = `${LOCALE_COOKIE}=${locale === 'en' ? 'vi' : 'en'}; path=/; max-age=31536000; samesite=lax`;
     router.refresh();
@@ -59,6 +68,10 @@ export function Sidebar() {
           );
         })}
       </nav>
+      <button type="button" onClick={switchTheme} className="btn-ghost justify-start max-md:px-2" aria-label={t(theme === 'dark' ? 'theme.light' : 'theme.dark')}>
+        {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+        <span className="max-md:hidden">{t(theme === 'dark' ? 'theme.light' : 'theme.dark')}</span>
+      </button>
       <button type="button" onClick={switchLocale} className="btn-ghost justify-start max-md:px-2" aria-label={t('lang.switch')}>
         <Languages size={16} aria-hidden />
         <span className="max-md:hidden">{t('lang.switch')}</span>

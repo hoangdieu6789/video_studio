@@ -43,6 +43,14 @@ function PostForm({ render, accounts, onClose }: { render: RenderItem; accounts:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [orig, setOrig] = useState<{ level: 'ok' | 'medium' | 'high'; closest: { title: string; platform: string; score: number } | null } | null>(null);
+  useEffect(() => {
+    fetch(`/api/projects/${render.projectId}/originality`)
+      .then((r) => r.json())
+      .then(setOrig)
+      .catch(() => {});
+  }, [render.projectId]);
+
   // Fill suggestions when the platform or language changes (the user can edit them).
   useEffect(() => {
     let live = true;
@@ -137,6 +145,12 @@ function PostForm({ render, accounts, onClose }: { render: RenderItem; accounts:
           ) : (
             <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{t('pub.noChannel')}</p>
           )
+        ) : null}
+        {orig && orig.level !== 'ok' && orig.closest ? (
+          <p role="status" className={`flex gap-2 rounded-lg px-3 py-2 text-sm ${orig.level === 'high' ? 'bg-danger/10 text-danger' : 'bg-warn/10 text-warn'}`}>
+            <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
+            {t(orig.level === 'high' ? 'orig.high' : 'orig.medium', { title: orig.closest.title, platform: orig.closest.platform, n: Math.round(orig.closest.score * 100) })}
+          </p>
         ) : null}
         <label className="block text-sm">
           {t('pub.titleField')} <span className="text-xs text-muted">({title.length}/100)</span>
