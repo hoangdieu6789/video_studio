@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './__fixtures__/iphone-hevc-portrait.json' with { type: 'json' };
-import { parseProbe, proxyArgs, thumbArgs, kindFromName, audioWavArgs } from './media.ts';
+import { parseProbe, proxyArgs, thumbArgs, kindFromName, audioWavArgs, whisperArgs } from './media.ts';
 
 describe('parseProbe', () => {
   it('reads an iPhone HDR clip and swaps width/height for 90° rotation', () => {
@@ -40,6 +40,24 @@ describe('ffmpeg args', () => {
     expect(a.join(' ')).toMatch(/scale=w=540:h=960:force_original_aspect_ratio=decrease/);
     expect(a[a.length - 1]).toBe('/out.mp4');
     expect(a).toContain('-y');
+    // Remotion's bundled ffmpeg has no `fps` filter: set the frame rate as an output option.
+    expect(a.join(' ')).not.toMatch(/fps=/);
+    expect(a.join(' ')).toMatch(/-r 30/);
+  });
+
+  it('tone-maps HDR (HLG/PQ) footage to SDR so the preview colours look right', () => {
+    const sdr = proxyArgs('/in.mov', '/out.mp4').join(' ');
+    const hdr = proxyArgs('/in.mov', '/out.mp4', { hdr: true }).join(' ');
+    expect(sdr).not.toMatch(/tonemap/);
+    expect(hdr).toMatch(/zscale=t=linear.*tonemap=hable.*zscale=t=bt709:m=bt709/);
+    expect(thumbArgs('/in', '/t.jpg', 0, { hdr: true }).join(' ')).toMatch(/tonemap/);
+  });
+
+  it('whisper args ask for word timings as JSON, with VAD when the model exists', () => {
+    const a = whisperArgs({ model: '/m.bin', wav: '/a.wav', outBase: '/o', lang: 'auto', vadModel: '/vad.bin' });
+    expect(a.join(' ')).toMatch(/-m \/m.bin -f \/a.wav -l auto -ml 1 -sow -ojf -of \/o -np/);
+    expect(a).toContain('--vad');
+    expect(whisperArgs({ model: '/m.bin', wav: '/a.wav', outBase: '/o', lang: 'vi' })).not.toContain('--vad');
   });
 
   it('thumb grabs one frame at the given second', () => {

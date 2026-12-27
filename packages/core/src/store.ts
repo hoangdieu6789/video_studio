@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseProject, type Project } from '@vs/timeline';
 import type { MediaKind } from './media.ts';
+import type { CaptionWord } from '@vs/timeline';
 
 export type AssetStatus = 'importing' | 'ready' | 'failed';
 
@@ -48,6 +49,14 @@ export interface Job {
   updatedAt: string;
 }
 
+export interface TranscriptRow {
+  assetId: string;
+  lang: string | null;
+  model: string;
+  words: CaptionWord[];
+  createdAt: string;
+}
+
 export interface RenderRow {
   id: string;
   projectId: string;
@@ -80,6 +89,8 @@ const MIGRATIONS = [
    CREATE TABLE renders (
      id TEXT PRIMARY KEY, project_id TEXT NOT NULL, path TEXT NOT NULL, duration_ms INTEGER NOT NULL,
      size_bytes INTEGER NOT NULL, style TEXT NOT NULL, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
+  `CREATE TABLE transcripts (
+     asset_id TEXT PRIMARY KEY, lang TEXT, model TEXT NOT NULL, words TEXT NOT NULL, created_at TEXT NOT NULL);`,
 ];
 
 const now = () => new Date().toISOString();
@@ -292,7 +303,39 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, jobs, renders, close: () => db.close() };
+  const toTranscript = (r: Row): TranscriptRow => ({
+    assetId: r.asset_id as string,
+    lang: (r.lang as string) ?? null,
+    model: r.model as string,
+    words: JSON.parse(r.words as string),
+    createdAt: r.created_at as string,
+  });
+
+  const transcripts = {
+    save(input: Omit<TranscriptRow, 'createdAt'>): void {
+      db.prepare(
+        `INSERT INTO transcripts (asset_id, lang, model, words, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(asset_id) DO UPDATE SET lang = excluded.lang, model = excluded.model, words = excluded.words, created_at = excluded.created_at`,
+      ).run(input.assetId, input.lang, input.model, JSON.stringify(input.words), now());
+    },
+    get(assetId: string): TranscriptRow | null {
+      const r = db.prepare('SELECT * FROM transcripts WHERE asset_id = ?').get(assetId) as Row | undefined;
+      return r ? toTranscript(r) : null;
+    },
+    remove(assetId: string): void {
+      db.prepare('DELETE FROM transcripts WHERE asset_id = ?').run(assetId);
+    },
+    many(assetIds: string[]): Record<string, TranscriptRow> {
+      const out: Record<string, TranscriptRow> = {};
+      for (const id of assetIds) {
+        const t = transcripts.get(id);
+        if (t) out[id] = t;
+      }
+      return out;
+    },
+  };
+
+  return { db, assets, projects, jobs, renders, transcripts, close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;

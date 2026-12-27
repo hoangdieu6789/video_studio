@@ -93,3 +93,26 @@ describe('renders', () => {
     expect(store.renders.list('p')[0]).toMatchObject({ path: '/r.mp4', style: 'funny' });
   });
 });
+
+describe('transcripts', () => {
+  it('saves one transcript per asset and replaces it on re-run', () => {
+    store.transcripts.save({ assetId: 'a', lang: 'vi', model: 'turbo', words: [{ text: 'Bố', startMs: 0, endMs: 200 }] });
+    store.transcripts.save({ assetId: 'a', lang: 'vi', model: 'turbo', words: [{ text: 'Bố ơi', startMs: 0, endMs: 400 }] });
+    expect(store.transcripts.get('a')).toMatchObject({ lang: 'vi', model: 'turbo', words: [{ text: 'Bố ơi' }] });
+    expect(store.transcripts.get('nope')).toBeNull();
+  });
+
+  it('returns transcripts for many assets at once', () => {
+    store.transcripts.save({ assetId: 'a', lang: 'en', model: 'm', words: [] });
+    store.transcripts.save({ assetId: 'b', lang: 'vi', model: 'm', words: [] });
+    expect(Object.keys(store.transcripts.many(['a', 'b', 'c'])).sort()).toEqual(['a', 'b']);
+  });
+});
+
+describe('transcripts.remove', () => {
+  it('deletes the transcript of an asset', () => {
+    store.transcripts.save({ assetId: 'a', lang: 'vi', model: 'm', words: [] });
+    store.transcripts.remove('a');
+    expect(store.transcripts.get('a')).toBeNull();
+  });
+});

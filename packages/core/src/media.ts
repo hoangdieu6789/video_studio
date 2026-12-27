@@ -73,23 +73,47 @@ export function kindFromName(name: string): MediaKind | null {
   return EXT[path.extname(name).slice(1).toLowerCase()] ?? null;
 }
 
+/** HDR (HLG/PQ, e.g. iPhone) to SDR BT.709, so previews and thumbnails don't look washed out. */
+export const TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p';
+
 /** Small preview copy for smooth editing (540x960 box, hardware H.264). */
-export function proxyArgs(input: string, output: string): string[] {
+export function proxyArgs(input: string, output: string, opts: { hdr?: boolean } = {}): string[] {
+  const scale = 'scale=w=540:h=960:force_original_aspect_ratio=decrease:force_divisible_by=2';
   return [
     '-v', 'error', '-y', '-i', input,
-    '-vf', 'scale=w=540:h=960:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30',
-    '-c:v', 'h264_videotoolbox', '-b:v', '2M', '-pix_fmt', 'yuv420p',
+    // Scale first: tone-mapping in float is ~3x faster at preview size.
+    '-vf', opts.hdr ? `${scale},${TONEMAP}` : scale,
+    '-r', '30', '-c:v', 'h264_videotoolbox', '-b:v', '2M', '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
     '-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart',
     output,
   ];
 }
 
-export function thumbArgs(input: string, output: string, atSeconds: number): string[] {
-  return ['-v', 'error', '-ss', String(atSeconds), '-y', '-i', input, '-frames:v', '1', '-vf', 'scale=w=360:h=640:force_original_aspect_ratio=decrease', '-q:v', '4', output];
+export function thumbArgs(input: string, output: string, atSeconds: number, opts: { hdr?: boolean } = {}): string[] {
+  const scale = 'scale=w=360:h=640:force_original_aspect_ratio=decrease';
+  return ['-v', 'error', '-ss', String(atSeconds), '-y', '-i', input, '-frames:v', '1', // Scale first: tone-mapping in float is ~3x faster at preview size.
+    '-vf', opts.hdr ? `${scale},${TONEMAP}` : scale, '-q:v', '4', output];
 }
 
 export function audioWavArgs(input: string, output: string): string[] {
   return ['-v', 'error', '-y', '-i', input, '-vn', '-ac', '1', '-ar', '16000', output];
+}
+
+export interface WhisperArgs {
+  model: string;
+  wav: string;
+  /** Output path without extension; whisper writes `<outBase>.json`. */
+  outBase: string;
+  lang: 'auto' | 'vi' | 'en';
+  vadModel?: string | null;
+}
+
+/** whisper.cpp: word-level timings (-ml 1 -sow) as full JSON (-ojf). */
+export function whisperArgs(a: WhisperArgs): string[] {
+  const args = ['-m', a.model, '-f', a.wav, '-l', a.lang, '-ml', '1', '-sow', '-ojf', '-of', a.outBase, '-np'];
+  if (a.vadModel) args.push('--vad', '--vad-model', a.vadModel);
+  return args;
 }
 
 /** Find ffmpeg/ffprobe: explicit path, then PATH, then extra folders (e.g. Remotion's bundled copy). */
