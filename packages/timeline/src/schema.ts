@@ -96,6 +96,16 @@ export const AudioItemSchema = z.object({
   assetId: z.string().min(1),
   trimInFrame: frame.default(0),
   volume: z.number().min(0).max(2).default(1),
+  /** Repeat the file to fill the item (music beds). */
+  loop: z.boolean().default(false),
+  /** Length of the source file in frames (needed to loop it). 0 = unknown. */
+  sourceFrames: frame.default(0),
+  fadeInFrames: frame.default(0),
+  fadeOutFrames: frame.default(0),
+  /** Lower this audio while someone speaks (from caption timings). */
+  duckUnderSpeech: z.boolean().default(false),
+  /** Music credit / license note, e.g. "Song by X (CC BY 4.0)". */
+  credit: z.string().max(200).default(''),
 });
 
 export const ItemSchema = z.discriminatedUnion('type', [VideoItemSchema, ImageItemSchema, TextItemSchema, AudioItemSchema]);
@@ -104,6 +114,8 @@ export type VideoItem = z.infer<typeof VideoItemSchema>;
 export type ImageItem = z.infer<typeof ImageItemSchema>;
 export type TextItem = z.infer<typeof TextItemSchema>;
 export type AudioItem = z.infer<typeof AudioItemSchema>;
+/** Audio item where the optional fields can be left out. */
+export const audioDefaults = { trimInFrame: 0, volume: 1, loop: false, sourceFrames: 0, fadeInFrames: 0, fadeOutFrames: 0, duckUnderSpeech: false, credit: '' } as const;
 export type VisualItem = VideoItem | ImageItem;
 
 export const TrackSchema = z.object({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
 import { createProject } from '@vs/timeline';
 
 const assets = [
@@ -70,5 +70,13 @@ describe('claude CLI', () => {
     // The Claude CLI rejects draft 2020-12 schemas ("no schema with key or ref").
     expect(JSON.stringify(planJsonSchema())).not.toContain('2020-12');
     expect(JSON.stringify(chatJsonSchema())).not.toContain('2020-12');
+  });
+});
+
+describe('claude auth status', () => {
+  it('reads logged in / out from `claude auth status`', () => {
+    expect(parseClaudeAuth('{"loggedIn": true, "authMethod": "claude.ai"}')).toBe(true);
+    expect(parseClaudeAuth('{\n  "loggedIn": false,\n  "authMethod": "none"\n}')).toBe(false);
+    expect(parseClaudeAuth('error: unknown command')).toBe(false);
   });
 });

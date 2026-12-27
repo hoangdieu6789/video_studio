@@ -106,6 +106,8 @@ const MIGRATIONS = [
   `CREATE TABLE custom_voices (
      id TEXT PRIMARY KEY, name TEXT NOT NULL, gender TEXT NOT NULL, status TEXT NOT NULL, ref_path TEXT NOT NULL,
      preview_path TEXT, error TEXT, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
+  // Voice-overs made before the origin column existed.
+  `UPDATE assets SET origin = 'voice' WHERE kind = 'audio' AND original_path LIKE '%/voice/%';`,
 ];
 
 export interface CustomVoiceRow {

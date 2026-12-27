@@ -30,7 +30,7 @@ export function StatusPanel({ initialHealth, initialJobs }: { initialHealth: Hea
     { key: 'health.worker', ok: health.worker, hint: health.worker ? undefined : t('health.workerHint') },
     { key: 'health.ffmpeg', ok: health.ffmpeg },
     { key: 'health.whisper', ok: health.whisper },
-    { key: 'health.claude', ok: health.claude },
+    { key: 'health.claude', ok: health.claude, hint: health.claude ? undefined : health.claudeInstalled ? t('health.claudeLogin') : t('health.claudeInstall') },
     { key: 'health.voicesVi', ok: health.voicesVi, optional: true, hint: health.voicesVi ? undefined : 'scripts/setup-voices.sh' },
     { key: 'health.gemini', ok: health.gemini, optional: true },
   ];

@@ -1,4 +1,4 @@
-import { parseProject, type Item, type Project } from './schema.ts';
+import { audioDefaults, parseProject, type Item, type Project } from './schema.ts';
 
 export function secondsToFrames(seconds: number, fps: number): number {
   return Math.floor(seconds * fps + 1e-9);
@@ -38,7 +38,7 @@ export function createProject(opts: CreateProjectOptions): Project {
     n += 1;
     if (a.kind === 'audio') {
       const d = Math.max(1, secondsToFrames((a.durationMs ?? 1000) / 1000, fps));
-      audio.push({ id: `item-${n}`, type: 'audio', assetId: a.id, startFrame: 0, durationFrames: d, trimInFrame: 0, volume: 0.6 });
+      audio.push({ ...audioDefaults, id: `item-${n}`, type: 'audio', assetId: a.id, startFrame: 0, durationFrames: d, volume: 0.6 });
       continue;
     }
     if (a.kind === 'image') {

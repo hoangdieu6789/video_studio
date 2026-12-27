@@ -1,4 +1,4 @@
-import type { StyleId, Transition, VisualItem } from '@vs/timeline';
+import type { AudioItem, StyleId, Transition, VisualItem } from '@vs/timeline';
 
 /** Pure math for effects so it can be unit-tested without rendering. */
 
@@ -108,4 +108,42 @@ export function gradeFor(style: StyleId): Grade {
 
 export function coverObjectPosition(focusX: number): string {
   return `${Math.round(focusX * 100)}% 50%`;
+}
+
+const DUCK_LEVEL = 0.25;
+const DUCK_RAMP = 8; // frames
+
+/**
+ * Volume of an audio item at `f` frames after it starts: fade in/out, and a dip to 25% while
+ * someone speaks (`speech`: [start, end) timeline frames) when the item ducks under speech.
+ */
+export function audioVolume(item: AudioItem, f: number, speech: [number, number][]): number {
+  let v = item.volume;
+  if (item.fadeInFrames > 0) v *= clamp01(f / item.fadeInFrames);
+  if (item.fadeOutFrames > 0) v *= clamp01((item.durationFrames - 1 - f) / item.fadeOutFrames);
+  if (item.duckUnderSpeech && speech.length) {
+    const t = item.startFrame + f;
+    // 1 inside speech, ramping down to 0 within DUCK_RAMP frames outside it.
+    let near = 0;
+    for (const [a, b] of speech) {
+      const d = t < a ? a - t : t >= b ? t - b + 1 : 0;
+      near = Math.max(near, clamp01(1 - d / DUCK_RAMP));
+    }
+    v *= 1 - (1 - DUCK_LEVEL) * near;
+  }
+  return v;
+}
+
+/**
+ * Pieces to play a looping audio item: the file back to back. Each piece plays from the file start;
+ * `offset` is its position inside the item, so fades and ducking use item time (Remotion's own
+ * `loop` restarts the volume callback's frame on every repeat).
+ */
+export function loopSegments(item: AudioItem): { from: number; durationFrames: number; offset: number }[] {
+  if (!item.loop || item.sourceFrames <= 0) return [{ from: 0, durationFrames: item.durationFrames, offset: 0 }];
+  const out: { from: number; durationFrames: number; offset: number }[] = [];
+  for (let at = 0; at < item.durationFrames; at += item.sourceFrames) {
+    out.push({ from: at, durationFrames: Math.min(item.sourceFrames, item.durationFrames - at), offset: at });
+  }
+  return out;
 }
