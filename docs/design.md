@@ -21,3 +21,8 @@ Tokens live in `apps/web/src/app/globals.css` (`@theme`). Do not put raw hex col
 - Motion: 150-300 ms colour transitions; `prefers-reduced-motion` turns them off.
 - Every UI string goes through `t()` with keys in `apps/web/src/lib/i18n/en.ts` and `vi.ts`
   (a unit test fails when Vietnamese misses a key).
+
+## Light mode
+
+Same token names, new values under `[data-theme='light']` in `globals.css` (toggle in the sidebar,
+saved in the `vs_theme` cookie). Components must use tokens only, so both themes work.

@@ -90,7 +90,7 @@ P0: projects + import (ffprobe, proxies, thumbs) · word-level captions vi/en, 4
 1080x1920 export, no watermark · YouTube publish + schedule · TikTok assisted post · AI disclosure
 flags per video · provenance log (raw footage + project kept).
 P1: Instagram/Facebook/Threads publish · stats pull (1h/24h/72h/7d/28d) + Insights page ·
-originality check vs past posts · EN/VI voice-over (built-in VieNeu-TTS + Kokoro, done; Gemini TTS optional later) · music log + ducking (done) · idea -> video (done) ·
+originality check vs past posts (done) · EN/VI voice-over (built-in VieNeu-TTS + Kokoro, done; Gemini TTS optional later) · music log + ducking (done) · idea -> video (done) ·
 edit by transcript · title/hashtag suggestions per platform and language.
 P2: Gemini clip/image generation with budget · beat sync · reframe 16:9 -> 9:16 · earnings estimator
 (viewer country mix, 30% US tax) · hook score · long-form compilations for watch hours.
@@ -127,7 +127,7 @@ M3 AI editing: Claude planner + chat edits, Make N variants, disclosure flags, p
 M4 Publish + Dashboard: YouTube adapter + scheduler, TikTok assisted post, Meta adapters, stats (done, except Meta API: Instagram/Facebook are assisted posts for now)
    pull, revenue/cost tables, Dashboard (cards, compare, goal tracker, status feed).
    (M1 ships an empty Dashboard shell so the home screen exists from the start.)
-M5 Idea -> video + voice-over + music, originality check, polish (shortcuts, onboarding, dark/light).
+M5 Idea -> video + voice-over + music, originality check, polish (shortcuts, onboarding, dark/light). (done)
 
 ## 5. Open decisions
 1. Engine: Remotion (recommended).
