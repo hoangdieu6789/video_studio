@@ -1,7 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 
 export type MediaKind = 'video' | 'image' | 'audio';
 
@@ -93,8 +92,8 @@ export function audioWavArgs(input: string, output: string): string[] {
   return ['-v', 'error', '-y', '-i', input, '-vn', '-ac', '1', '-ar', '16000', output];
 }
 
-/** Find ffmpeg/ffprobe: explicit path, then PATH, then the copy bundled with Remotion. */
-export function findBinary(name: 'ffmpeg' | 'ffprobe', explicit: string | null): string {
+/** Find ffmpeg/ffprobe: explicit path, then PATH, then extra folders (e.g. Remotion's bundled copy). */
+export function findBinary(name: 'ffmpeg' | 'ffprobe', explicit: string | null, extraDirs: string[] = []): string {
   if (explicit) return explicit;
   try {
     const p = execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
@@ -102,15 +101,9 @@ export function findBinary(name: 'ffmpeg' | 'ffprobe', explicit: string | null):
   } catch {
     /* not on PATH */
   }
-  const require = createRequire(import.meta.url);
-  for (const pkg of [`@remotion/compositor-${process.platform}-${process.arch}`]) {
-    try {
-      const dir = path.dirname(require.resolve(`${pkg}/package.json`, { paths: [process.cwd(), import.meta.dirname] }));
-      const bin = path.join(dir, name);
-      if (fs.existsSync(bin)) return bin;
-    } catch {
-      /* not installed here */
-    }
+  for (const dir of extraDirs) {
+    const bin = path.join(dir, name);
+    if (fs.existsSync(bin)) return bin;
   }
   throw new Error(`${name} not found: install it (brew install ffmpeg) or set ${name.toUpperCase()}_PATH`);
 }

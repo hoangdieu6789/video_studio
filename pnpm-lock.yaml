@@ -166,6 +166,37 @@ importers:
 
   .: {}
 
+  apps/worker:
+    dependencies:
+      '@remotion/bundler':
+        specifier: 4.0.551
+        version: 4.0.551(postcss@8.5.35)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@remotion/renderer':
+        specifier: 4.0.551
+        version: 4.0.551(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@vs/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@vs/remotion':
+        specifier: workspace:*
+        version: link:../../packages/remotion
+      '@vs/timeline':
+        specifier: workspace:*
+        version: link:../../packages/timeline
+      tsx:
+        specifier: ^4.23.16
+        version: 4.23.16
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@26.6.12)(supports-color@8.1.1)(terser@5.51.4)(tsx@4.23.16)
+
   packages/core:
     dependencies:
       '@vs/timeline':
