@@ -7,6 +7,7 @@ import { renderProject } from './handlers/render.ts';
 import { transcribeAsset } from './handlers/transcribe.ts';
 import { planVariants } from './handlers/plan.ts';
 import { chatEdit } from './handlers/chat.ts';
+import { duePublishJobs, publishPost, syncStats } from './handlers/publish.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
 
@@ -39,7 +40,11 @@ async function askClaude(prompt: string, schema: Record<string, unknown>, cwd: s
   return parseClaudeOutput(out).data;
 }
 
+const publishCtx = { store, fetch, google: { clientId: config.googleClientId, clientSecret: config.googleClientSecret }, now: () => Date.now() };
+
 const handlers = {
+  publish: async (job: { payload: Record<string, unknown> }) => publishPost(publishCtx, String(job.payload.postId)),
+  stats: async () => syncStats(publishCtx),
   plan: async (job: { payload: Record<string, unknown> }) =>
     planVariants(
       { store, paths, ffmpeg: (args) => run(ffmpegBin, args), claude: (prompt, cwd) => askClaude(prompt, planJsonSchema(), cwd, 12) },
@@ -79,6 +84,18 @@ startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
 startLane(store, 'gpu', ['transcribe'], handlers, { signal: ac.signal });
 startLane(store, 'ai', ['plan', 'chat'], handlers, { signal: ac.signal });
+startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
+
+// Scheduler: due posts every minute; channel stats every 6 hours (when a channel is connected).
+const STATS_EVERY_MS = 6 * 3600_000;
+let lastStats = 0;
+setInterval(() => {
+  duePublishJobs(store, new Date());
+  if (Date.now() - lastStats > STATS_EVERY_MS && store.accounts.list().length) {
+    lastStats = Date.now();
+    store.jobs.enqueue('stats', {});
+  }
+}, 60_000).unref();
 
 // The web app shows "worker running" while this file is fresh.
 const heartbeat = path.join(config.dataDir, 'worker.heartbeat');

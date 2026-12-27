@@ -11,8 +11,8 @@ const NAV: { href: string; key: MessageKey; icon: typeof LayoutDashboard; soon?:
   { href: '/', key: 'nav.dashboard', icon: LayoutDashboard },
   { href: '/library', key: 'nav.library', icon: Images },
   { href: '/projects', key: 'nav.projects', icon: FolderOpen },
-  { href: '/publish', key: 'nav.publish', icon: Send, soon: true },
-  { href: '/settings', key: 'nav.settings', icon: Settings, soon: true },
+  { href: '/publish', key: 'nav.publish', icon: Send },
+  { href: '/settings', key: 'nav.settings', icon: Settings },
 ];
 
 export function Sidebar() {

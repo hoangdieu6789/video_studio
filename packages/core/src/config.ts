@@ -15,6 +15,11 @@ export interface Config {
   whisperVadModel: string;
   claudeCli: string;
   geminiApiKey: string | null;
+  /** Google OAuth client (Desktop or Web app) for the YouTube API. */
+  googleClientId: string | null;
+  googleClientSecret: string | null;
+  /** Address you open in the browser; used for the OAuth redirect. */
+  publicUrl: string;
   defaultLocale: 'en' | 'vi';
 }
 
@@ -50,6 +55,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     whisperVadModel: expandHome(env.VS_WHISPER_VAD_MODEL ?? path.join(models, 'ggml-silero-v5.1.2.bin')),
     claudeCli: env.VS_CLAUDE_CLI ?? 'claude',
     geminiApiKey: env.GEMINI_API_KEY || null,
+    googleClientId: env.GOOGLE_CLIENT_ID || null,
+    googleClientSecret: env.GOOGLE_CLIENT_SECRET || null,
+    publicUrl: (env.VS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
     defaultLocale: env.VS_LOCALE === 'vi' ? 'vi' : 'en',
   };
 }

@@ -5,8 +5,8 @@ vertical videos (TikTok, YouTube Shorts, Reels) with style presets, hook text an
 captions, in English and Vietnamese. Everything runs on your Mac; footage never leaves it unless
 you publish it.
 
-Status: **M3 (AI editing)**. Import, captions, AI variants, chat editing, preview and export work.
-Publishing and channel stats come next (see `docs/plan.md`).
+Status: **M4 (publish + stats)**. Import, captions, AI variants, chat editing, export, publishing
+and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (see `docs/plan.md`).
 
 ## What works now
 
@@ -25,6 +25,13 @@ Publishing and channel stats come next (see `docs/plan.md`).
   simple local rules are used and the page says so.
 - **Edit by chat**: ask Claude ("bigger captions, cut the first 2 s"); it returns checked edit
   operations, applied to the timeline and undoable. Uses your own `claude` login (`claude` -> `/login`).
+- **Publish**: YouTube Shorts upload through the official API (with the AI label and scheduling).
+  TikTok, Instagram and Facebook: the app makes the caption and opens the upload page; you post and
+  click "I posted it" (TikTok's API only allows private posts for personal tools).
+- **Dashboard**: views, new followers, posts, revenue, AI cost and profit (after an estimated 30% US
+  tax on US earnings) for 7/28/90 days; top videos; average views by style, language and platform;
+  YouTube Partner Program progress with an ETA. Stats sync every 6 hours. Add TikTok Shop income or
+  AI bills by hand in Settings.
 - **iPhone HDR** clips are tone-mapped for previews and thumbnails, so colours look right.
 - **AI label warning** when a style makes a realistic scene that did not happen.
 - **Dashboard**: YouTube Partner Program tracker, live job status, tool health check.
@@ -58,7 +65,7 @@ curl -L -o ~/.cache/whisper-models/ggml-silero-v5.1.2.bin \
 
 ```
 apps/web            Next.js UI + API (projects, media with Range, jobs over SSE)
-apps/worker         job lanes: media (ffmpeg), cpu (Remotion render), gpu (whisper), ai (Claude)
+apps/worker         job lanes: media (ffmpeg), cpu (Remotion render), gpu (whisper), ai (Claude), net (publish, stats)
 packages/timeline   timeline schema (zod), edit ops, undo/redo, presets, captions paging
 packages/remotion   Remotion composition: effects, transitions, caption styles, overlays
 packages/core       config, SQLite store (node:sqlite), media probe + ffmpeg args, goals

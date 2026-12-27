@@ -124,7 +124,7 @@ M0 Spike (throwaway, on the tinhcha clip): whisper turbo q8 vi/en quality and sp
 M1 Foundation: repo, schema, import + proxies, player, export, i18n EN/VI, SQLite. DS-010 hub page. (done)
 M2 Captions + styles: transcription job, transcript editor, caption styles, presets, silence cut. (done)
 M3 AI editing: Claude planner + chat edits, Make N variants, disclosure flags, provenance. (done; Gemini planner fallback not yet)
-M4 Publish + Dashboard: YouTube adapter + scheduler, TikTok assisted post, Meta adapters, stats
+M4 Publish + Dashboard: YouTube adapter + scheduler, TikTok assisted post, Meta adapters, stats (done, except Meta API: Instagram/Facebook are assisted posts for now)
    pull, revenue/cost tables, Dashboard (cards, compare, goal tracker, status feed).
    (M1 ships an empty Dashboard shell so the home screen exists from the start.)
 M5 Idea -> video + voice-over + music, originality check, polish (shortcuts, onboarding, dark/light).
