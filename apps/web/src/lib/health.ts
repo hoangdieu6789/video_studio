@@ -32,5 +32,6 @@ export function checkHealth(): Health {
     whisper: fs.existsSync(config.whisperModel) && onPath(config.whisperCli),
     claude: onPath(config.claudeCli),
     gemini: Boolean(config.geminiApiKey),
+    voicesVi: fs.existsSync(config.vieneuPython),
   };
 }

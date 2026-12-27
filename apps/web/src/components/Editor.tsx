@@ -30,6 +30,7 @@ import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
 import { ChatPanel } from './ChatPanel';
+import { VoicePanel } from './VoicePanel';
 import { VariantsDialog } from './VariantsDialog';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -83,12 +84,18 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const byId = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
+  // Assets made after the page loaded (e.g. a new voice-over) arrive through the live feed.
+  const allAssets = useMemo(() => {
+    const m = new Map(assets.map((a) => [a.id, a]));
+    for (const a of live.assets) if (a.status === 'ready') m.set(a.id, a);
+    return [...m.values()];
+  }, [assets, live.assets]);
+  const byId = useMemo(() => new Map(allAssets.map((a) => [a.id, a])), [allAssets]);
   const inputProps: RenderProps = useMemo(() => {
     const map: RenderProps['assets'] = {};
-    for (const a of assets) map[a.id] = { url: `/api/assets/${a.id}/file?variant=proxy`, kind: a.kind };
+    for (const a of allAssets) map[a.id] = { url: `/api/assets/${a.id}/file?variant=proxy`, kind: a.kind };
     return { project, assets: map, durationInFrames: projectDurationFrames(project) };
-  }, [project, assets]);
+  }, [project, allAssets]);
 
   const renderJob = live.jobs.find((j) => j.type === 'render' && j.payload.projectId === project.id && (j.status === 'queued' || j.status === 'running'));
   const lastJob = live.jobs.find((j) => j.type === 'render' && j.payload.projectId === project.id);
@@ -207,6 +214,13 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
         </section>
 
         <aside className="w-[380px] shrink-0 space-y-6 overflow-y-auto border-l border-line p-5 max-lg:w-full max-lg:border-t max-lg:border-l-0">
+          <section aria-labelledby="voice-h">
+            <h2 id="voice-h" className="label mb-3">
+              {t('voice.title')}
+            </h2>
+            <VoicePanel project={project} change={change} jobs={live.jobs} beforeSend={saveNow} />
+          </section>
+
           <section aria-labelledby="chat-h">
             <h2 id="chat-h" className="label mb-3">
               {t('chat.title')}

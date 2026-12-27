@@ -14,6 +14,8 @@ export interface Config {
   whisperModel: string;
   whisperVadModel: string;
   claudeCli: string;
+  /** Python of the VieNeu-TTS sidecar venv (made by scripts/setup-voices.sh). */
+  vieneuPython: string;
   geminiApiKey: string | null;
   /** Google OAuth client (Desktop or Web app) for the YouTube API. */
   googleClientId: string | null;
@@ -43,8 +45,9 @@ function int(env: Record<string, string | undefined>, key: string, fallback: num
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
   const port = int(env, 'VS_PORT', 4700);
   const models = expandHome(env.VS_WHISPER_MODELS_DIR ?? '~/.cache/whisper-models');
+  const dataDir = expandHome(env.VS_DATA_DIR ?? '~/VideoStudio');
   return {
-    dataDir: expandHome(env.VS_DATA_DIR ?? '~/VideoStudio'),
+    dataDir,
     port,
     internalUrl: env.VS_INTERNAL_URL ?? `http://127.0.0.1:${port}`,
     renderConcurrency: int(env, 'VS_RENDER_CONCURRENCY', autoConcurrency(os.cpus().length)),
@@ -54,6 +57,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     whisperModel: expandHome(env.VS_WHISPER_MODEL ?? path.join(models, 'ggml-large-v3-turbo-q8_0.bin')),
     whisperVadModel: expandHome(env.VS_WHISPER_VAD_MODEL ?? path.join(models, 'ggml-silero-v5.1.2.bin')),
     claudeCli: env.VS_CLAUDE_CLI ?? 'claude',
+    vieneuPython: expandHome(env.VS_VIENEU_PYTHON ?? path.join(dataDir, 'tools', 'vieneu', '.venv', 'bin', 'python')),
     geminiApiKey: env.GEMINI_API_KEY || null,
     googleClientId: env.GOOGLE_CLIENT_ID || null,
     googleClientSecret: env.GOOGLE_CLIENT_SECRET || null,
@@ -71,6 +75,8 @@ export function dataPaths(dataDir: string) {
     thumbs: path.join(dataDir, 'thumbs'),
     audio: path.join(dataDir, 'audio'),
     renders: path.join(dataDir, 'renders'),
+    /** Generated voice-overs. */
+    voice: path.join(dataDir, 'voice'),
     /** Per-project sandbox folders for Claude (frame images). */
     ai: path.join(dataDir, 'ai'),
   };

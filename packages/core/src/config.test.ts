@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig, autoConcurrency, findWorkspaceEnv } from './config.ts';
+import { loadConfig, autoConcurrency, dataPaths, findWorkspaceEnv } from './config.ts';
 
 describe('loadConfig', () => {
   it('has sensible local defaults', () => {
@@ -48,5 +48,14 @@ describe('findWorkspaceEnv', () => {
     fs.rmSync(path.join(root, '.env'));
     expect(findWorkspaceEnv(path.join(root, 'apps/web'))).toBeNull();
     fs.rmSync(root, { recursive: true });
+  });
+});
+
+describe('voice settings', () => {
+  it('finds the VieNeu Python inside the data folder by default', () => {
+    const c = loadConfig({ HOME: '/Users/x', VS_DATA_DIR: '/data' });
+    expect(c.vieneuPython).toBe('/data/tools/vieneu/.venv/bin/python');
+    expect(loadConfig({ VS_VIENEU_PYTHON: '/opt/py' }).vieneuPython).toBe('/opt/py');
+    expect(dataPaths('/data').voice).toBe('/data/voice');
   });
 });

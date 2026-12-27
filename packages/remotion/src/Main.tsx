@@ -107,7 +107,8 @@ export function Main({ project, assets }: RenderProps) {
       )}
       {audioTracks.flatMap((t) =>
         t.items.map((i) =>
-          i.type === 'audio' ? (
+          // The editor may show a new voice-over a moment before its asset list updates.
+          i.type === 'audio' && assets[i.assetId] ? (
             <Sequence key={i.id} from={i.startFrame} durationInFrames={i.durationFrames} name={i.id}>
               <Audio src={assets[i.assetId]!.url} trimBefore={i.trimInFrame} volume={i.volume} />
             </Sequence>

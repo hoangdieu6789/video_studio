@@ -10,12 +10,18 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@huggingface/transformers": "3.8.1",
     "@remotion/bundler": "4.0.551",
     "@remotion/renderer": "4.0.551",
     "@vs/core": "workspace:*",
     "@vs/remotion": "workspace:*",
     "@vs/timeline": "workspace:*",
+    "kokoro-js": "^1.2.1",
     "tsx": "^4.23.16"
   },
-  "devDependencies": { "@types/node": "^26.6.5", "typescript": "^5.9.3", "vitest": "^3.2.4" }
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
 }

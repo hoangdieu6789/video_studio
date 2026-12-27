@@ -139,3 +139,19 @@ describe('chat', () => {
     ]);
   });
 });
+
+describe('assets.create with a path from the id', () => {
+  it('lets the caller build the file path from the new id', () => {
+    const a = store.assets.create({ name: 'voice', kind: 'audio', originalPath: (id) => `/data/voice/${id}.wav` });
+    expect(a.originalPath).toBe(`/data/voice/${a.id}.wav`);
+  });
+});
+
+describe('asset origin', () => {
+  it('marks files the app made (voice-overs) so the library can hide them', () => {
+    const imported = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/a.mov' });
+    const voice = store.assets.create({ name: 'v', kind: 'audio', originalPath: '/v.wav', origin: 'voice' });
+    expect(imported.origin).toBe('import');
+    expect(store.assets.get(voice.id)?.origin).toBe('voice');
+  });
+});
