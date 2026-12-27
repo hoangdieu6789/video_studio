@@ -180,6 +180,9 @@ export function LibraryClient({ initialAssets }: { initialAssets: Asset[] }) {
                 {a.status === 'failed' ? (
                   <div className="flex items-center gap-1 text-xs text-danger" title={a.error ?? ''}>
                     <TriangleAlert size={12} aria-hidden /> {t('library.status.failed')}
+                    <button type="button" className="ml-auto cursor-pointer underline hover:text-fg" onClick={() => void fetch(`/api/assets/${a.id}/retry`, { method: 'POST' })}>
+                      {t('library.retry')}
+                    </button>
                   </div>
                 ) : null}
               </li>

@@ -121,8 +121,8 @@ row in the apps table, optional Caddy route `video.localhost` -> host with a "no
 
 M0 Spike (throwaway, on the tinhcha clip): whisper turbo q8 vi/en quality and speed, Remotion 9:16
    render benchmark (concurrency 6/8/10/12, VideoToolbox), `claude -p --json-schema` plan quality.
-M1 Foundation: repo, schema, import + proxies, player, export, i18n EN/VI, SQLite. DS-010 hub page.
-M2 Captions + styles: transcription job, transcript editor, caption styles, presets, silence cut.
+M1 Foundation: repo, schema, import + proxies, player, export, i18n EN/VI, SQLite. DS-010 hub page. (done)
+M2 Captions + styles: transcription job, transcript editor, caption styles, presets, silence cut. (done)
 M3 AI editing: Claude planner + chat edits, Make N variants, disclosure flags, provenance.
 M4 Publish + Dashboard: YouTube adapter + scheduler, TikTok assisted post, Meta adapters, stats
    pull, revenue/cost tables, Dashboard (cards, compare, goal tracker, status feed).

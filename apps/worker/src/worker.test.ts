@@ -7,6 +7,7 @@ import { applyStylePreset, createProject } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject, type Renderer } from './handlers/render.ts';
 import { tick } from './runner.ts';
+import { transcribeAsset } from './handlers/transcribe.ts';
 
 let dir: string;
 let store: Store;
@@ -47,6 +48,9 @@ describe('ingestAsset', () => {
     expect(got.thumbPath).toBe(path.join(paths.thumbs, `${a.id}.jpg`));
     expect(f.calls.length).toBe(2);
     expect(f.calls[0]).toContain('h264_videotoolbox');
+    // iPhone HDR footage is tone-mapped for the proxy and thumbnail
+    expect(f.calls[0]!.join(' ')).toMatch(/tonemap/);
+    expect(f.calls[1]!.join(' ')).toMatch(/tonemap/);
   });
 
   it('only makes a thumbnail for photos', async () => {
@@ -131,5 +135,43 @@ describe('tick', () => {
 
   it('returns false when there is nothing to do', async () => {
     expect(await tick(store, ['render'], {})).toBe(false);
+  });
+});
+
+describe('transcribeAsset', () => {
+  it('extracts 16 kHz audio, runs whisper and stores clean words', async () => {
+    const a = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/src/a.mov' });
+    store.assets.update(a.id, { status: 'ready', hasAudio: true });
+    const f = fakeFfmpeg();
+    const whisperCalls: string[][] = [];
+    const r = await transcribeAsset(
+      {
+        store,
+        paths,
+        ffmpeg: f.ffmpeg,
+        whisper: async (args) => {
+          whisperCalls.push(args);
+          const out = args[args.indexOf('-of') + 1]!;
+          fs.writeFileSync(`${out}.json`, JSON.stringify({ result: { language: 'vi' }, transcription: [{ text: ' Bố', offsets: { from: 0, to: 300 } }, { text: ' ơi', offsets: { from: 300, to: 500 } }] }));
+        },
+        model: '/models/turbo.bin',
+        vadModel: null,
+      },
+      a.id,
+      'auto',
+    );
+    expect(f.calls[0]!.join(' ')).toMatch(/-ac 1 -ar 16000/);
+    expect(whisperCalls[0]).toContain('auto');
+    expect(r).toEqual({ lang: 'vi', words: 2 });
+    expect(store.transcripts.get(a.id)).toMatchObject({ lang: 'vi', model: 'turbo.bin', words: [{ text: 'Bố' }, { text: 'ơi' }] });
+  });
+
+  it('stores an empty transcript for clips without audio, without running whisper', async () => {
+    const a = store.assets.create({ name: 'a.mov', kind: 'video', originalPath: '/src/a.mov' });
+    store.assets.update(a.id, { status: 'ready', hasAudio: false });
+    let ran = false;
+    await transcribeAsset({ store, paths, ffmpeg: fakeFfmpeg().ffmpeg, whisper: async () => { ran = true; }, model: '/m.bin', vadModel: null }, a.id, 'vi');
+    expect(ran).toBe(false);
+    expect(store.transcripts.get(a.id)?.words).toEqual([]);
   });
 });

@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '@remotion/player';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Loader2, Redo2, ShieldAlert, Trash2, Undo2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Loader2, Redo2, Scissors, ShieldAlert, Trash2, Undo2, Wand2 } from 'lucide-react';
 import type { Asset, RenderRow } from '@vs/core';
 import {
-  CAPTION_STYLES,
   STYLE_IDS,
   applyStylePreset,
   canRedo,
@@ -29,6 +28,7 @@ import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
+import { CaptionsPanel } from './CaptionsPanel';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -100,6 +100,25 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
         .catch(() => {});
     }
   }, [lastJobStatus, project.id]);
+
+  const [cutting, setCutting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  async function cutPauses() {
+    setError(null);
+    setNotice(null);
+    setCutting(true);
+    // Save first: the server cuts the saved timeline.
+    await fetch(`/api/projects/${project.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timeline: project, note: 'before cut' }) });
+    const res = await fetch(`/api/projects/${project.id}/cut-silences`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    setCutting(false);
+    if (res.status === 409) return setError(t('silence.needsCaptions'));
+    if (!res.ok) return setError(t('common.error', { msg: data.error }));
+    const before = project.tracks.find((tr) => tr.kind === 'video')?.items.length ?? 0;
+    const after = (data.timeline as Project).tracks.find((tr) => tr.kind === 'video')?.items.length ?? 0;
+    change(data.timeline, 'cut pauses');
+    setNotice(t('silence.done', { n: Math.max(0, after - before) }));
+  }
 
   async function exportVideo() {
     setError(null);
@@ -232,31 +251,20 @@ export function Editor({ initial, assets, renders: initialRenders }: { initial: 
             <h2 id="cap-h" className="label mb-3">
               {t('editor.captions')}
             </h2>
-            {project.captions ? (
-              <div className="flex flex-wrap gap-2">
-                {CAPTION_STYLES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-pressed={project.captions?.styleId === c}
-                    onClick={() => change({ ...project, captions: { ...project.captions!, styleId: c } }, `captions: ${c}`)}
-                    className={`min-h-9 cursor-pointer rounded-full border px-3 text-sm ${
-                      project.captions?.styleId === c ? 'border-primary bg-primary/15 text-primary' : 'border-line bg-card hover:bg-card-hover'
-                    }`}
-                  >
-                    {t(`caption.${c}`)}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted">{t('editor.captions.none')}</p>
-            )}
+            <CaptionsPanel project={project} change={change} jobs={live.jobs} onError={(msg) => setError(t('common.error', { msg }))} />
           </section>
 
           <section aria-labelledby="clips-h">
-            <h2 id="clips-h" className="label mb-3">
-              {t('editor.clips')} ({clips.length})
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="clips-h" className="label">
+                {t('editor.clips')} ({clips.length})
+              </h2>
+              <button type="button" className="btn-ghost min-h-8 px-3 text-xs" disabled={cutting || clips.length === 0} onClick={() => void cutPauses()} title={t('silence.hint')}>
+                {cutting ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Scissors size={14} aria-hidden />}
+                {t('silence.cut')}
+              </button>
+            </div>
+            {notice ? <p className="mb-3 text-xs text-ok" aria-live="polite">{notice}</p> : null}
             <ol className="space-y-3">
               {clips.map((item, idx) => {
                 if (item.type !== 'video' && item.type !== 'image') return null;

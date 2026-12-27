@@ -30,12 +30,12 @@ export async function ingestAsset(ctx: IngestContext, assetId: string): Promise<
     let thumbPath: string | null = null;
     if (info.kind === 'video') {
       proxyPath = path.join(ctx.paths.proxies, `${assetId}.mp4`);
-      await ctx.ffmpeg(proxyArgs(asset.originalPath, proxyPath));
+      await ctx.ffmpeg(proxyArgs(asset.originalPath, proxyPath, { hdr: info.hdr }));
     }
     if (info.kind !== 'audio') {
       thumbPath = path.join(ctx.paths.thumbs, `${assetId}.jpg`);
       const at = info.kind === 'video' ? Math.min(1, info.durationMs / 2000) : 0;
-      await ctx.ffmpeg(thumbArgs(asset.originalPath, thumbPath, at));
+      await ctx.ffmpeg(thumbArgs(asset.originalPath, thumbPath, at, { hdr: info.hdr }));
     }
     ctx.store.assets.update(assetId, { status: 'ready', proxyPath, thumbPath, error: null });
     return { kind: info.kind, durationMs: info.durationMs };

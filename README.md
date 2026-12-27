@@ -5,7 +5,7 @@ vertical videos (TikTok, YouTube Shorts, Reels) with style presets, hook text an
 captions, in English and Vietnamese. Everything runs on your Mac; footage never leaves it unless
 you publish it.
 
-Status: **M1 (foundation)**. Import, edit, preview and export work. Captions, AI editing,
+Status: **M2 (captions)**. Import, edit, captions, preview and export work. AI editing,
 publishing and channel stats come in the next milestones (see `docs/plan.md`).
 
 ## What works now
@@ -16,6 +16,11 @@ publishing and channel stats come in the next milestones (see `docs/plan.md`).
   clips, hook text, 5 style presets (clean, funny, dramatic, security cam, story).
 - **Preview** in the browser (Remotion Player) and **export** to MP4 (Remotion + VideoToolbox).
   A 15 s security-cam export takes about 40 s on an M5 Pro, including the first bundle step.
+- **Captions** made on your Mac with whisper.cpp (Vietnamese or English, auto-detected), word by
+  word in 4 styles (karaoke, pop, minimal, news). Fix wrong words in the transcript editor; change
+  position and words per screen. About 3 s for a 44 s clip on an M5 Pro.
+- **Cut pauses**: removes silences longer than 0.7 s using the word timings (44 s clip -> 31 s).
+- **iPhone HDR** clips are tone-mapped for previews and thumbnails, so colours look right.
 - **AI label warning** when a style makes a realistic scene that did not happen.
 - **Dashboard**: YouTube Partner Program tracker, live job status, tool health check.
 - **English / Tiếng Việt** UI switch.
@@ -33,11 +38,22 @@ open http://localhost:4700
 
 Data goes to `~/VideoStudio` (change with `VS_DATA_DIR`).
 
+Captions need whisper.cpp and a multilingual model:
+
+```sh
+brew install whisper-cpp
+mkdir -p ~/.cache/whisper-models && curl -L -o ~/.cache/whisper-models/ggml-large-v3-turbo-q8_0.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin   # 874 MB
+# optional voice activity detection (fewer invented words in silence):
+curl -L -o ~/.cache/whisper-models/ggml-silero-v5.1.2.bin \
+  https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
+```
+
 ## Layout
 
 ```
 apps/web            Next.js UI + API (projects, media with Range, jobs over SSE)
-apps/worker         job lanes: media (ffmpeg), cpu (Remotion render)
+apps/worker         job lanes: media (ffmpeg), cpu (Remotion render), gpu (whisper)
 packages/timeline   timeline schema (zod), edit ops, undo/redo, presets, captions paging
 packages/remotion   Remotion composition: effects, transitions, caption styles, overlays
 packages/core       config, SQLite store (node:sqlite), media probe + ffmpeg args, goals

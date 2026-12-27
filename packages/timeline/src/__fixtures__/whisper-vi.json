@@ -1,0 +1,147 @@
+{
+ "result": {
+  "language": "vi"
+ },
+ "transcription": [
+  {
+   "text": "",
+   "offsets": {
+    "from": 510,
+    "to": 610
+   }
+  },
+  {
+   "text": " Của",
+   "offsets": {
+    "from": 510,
+    "to": 860
+   }
+  },
+  {
+   "text": " thân",
+   "offsets": {
+    "from": 860,
+    "to": 1140
+   }
+  },
+  {
+   "text": " thích,",
+   "offsets": {
+    "from": 1140,
+    "to": 2860
+   }
+  },
+  {
+   "text": " ở",
+   "offsets": {
+    "from": 2860,
+    "to": 2960
+   }
+  },
+  {
+   "text": " nhà",
+   "offsets": {
+    "from": 2960,
+    "to": 3270
+   }
+  },
+  {
+   "text": " bị",
+   "offsets": {
+    "from": 3270,
+    "to": 3460
+   }
+  },
+  {
+   "text": " áp",
+   "offsets": {
+    "from": 3460,
+    "to": 3720
+   }
+  },
+  {
+   "text": " lức,",
+   "offsets": {
+    "from": 3720,
+    "to": 4560
+   }
+  },
+  {
+   "text": " áp",
+   "offsets": {
+    "from": 4560,
+    "to": 4670
+   }
+  },
+  {
+   "text": " bức,",
+   "offsets": {
+    "from": 4670,
+    "to": 5150
+   }
+  },
+  {
+   "text": " bóc",
+   "offsets": {
+    "from": 5150,
+    "to": 5890
+   }
+  },
+  {
+   "text": " lộn,",
+   "offsets": {
+    "from": 5890,
+    "to": 7140
+   }
+  },
+  {
+   "text": " không",
+   "offsets": {
+    "from": 7140,
+    "to": 7570
+   }
+  },
+  {
+   "text": " cho",
+   "offsets": {
+    "from": 7570,
+    "to": 7780
+   }
+  },
+  {
+   "text": " ăn,",
+   "offsets": {
+    "from": 7780,
+    "to": 8430
+   }
+  },
+  {
+   "text": " không",
+   "offsets": {
+    "from": 8430,
+    "to": 8760
+   }
+  },
+  {
+   "text": " cho",
+   "offsets": {
+    "from": 8760,
+    "to": 8960
+   }
+  },
+  {
+   "text": " ngủ,",
+   "offsets": {
+    "from": 8960,
+    "to": 10240
+   }
+  },
+  {
+   "text": " chờ",
+   "offsets": {
+    "from": 10240,
+    "to": 10400
+   }
+  }
+ ]
+}
