@@ -104,3 +104,41 @@ export function splitScript(text: string, maxChars = 220): string[] {
   }
   return out;
 }
+
+/**
+ * Captions for a voice-over: the text the user wrote (right spelling) with the timings whisper
+ * heard. Same word count: 1-to-1. Otherwise each script word gets the time at the same relative
+ * character position of the heard speech.
+ */
+export function scriptWords(heard: CaptionWord[], script: string): CaptionWord[] {
+  const tokens = script
+    .replace(/\[[^\]]*\]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!tokens.length || !heard.length) return heard;
+  if (tokens.length === heard.length) return heard.map((w, i) => ({ ...w, text: tokens[i]! }));
+  // Character positions of heard words -> time, then look up each script word's position.
+  const hTotal = heard.reduce((n, w) => n + w.text.length, 0) || 1;
+  const anchors: { pos: number; ms: number }[] = [];
+  let acc = 0;
+  for (const w of heard) {
+    anchors.push({ pos: acc / hTotal, ms: w.startMs });
+    acc += w.text.length;
+    anchors.push({ pos: acc / hTotal, ms: w.endMs });
+  }
+  const timeAt = (pos: number) => {
+    for (let i = 1; i < anchors.length; i++) {
+      const a = anchors[i - 1]!;
+      const b = anchors[i]!;
+      if (pos <= b.pos) return Math.round(b.pos === a.pos ? b.ms : a.ms + ((pos - a.pos) / (b.pos - a.pos)) * (b.ms - a.ms));
+    }
+    return anchors[anchors.length - 1]!.ms;
+  };
+  const sTotal = tokens.reduce((n, t) => n + t.length, 0);
+  let pos = 0;
+  return tokens.map((text) => {
+    const startMs = timeAt(pos / sTotal);
+    pos += text.length;
+    return { text, startMs, endMs: Math.max(startMs, timeAt(pos / sTotal)) };
+  });
+}

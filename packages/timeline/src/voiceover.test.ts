@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyVoiceover, getVoiceover, removeVoiceover, splitScript, VOICEOVER_TRACK } from './voiceover.ts';
+import { applyVoiceover, getVoiceover, removeVoiceover, scriptWords, splitScript, VOICEOVER_TRACK } from './voiceover.ts';
 import { createProject } from './project.ts';
 import { projectDurationFrames } from './project.ts';
 
@@ -59,5 +59,30 @@ describe('splitScript', () => {
   });
   it('drops empty lines and extra spaces', () => {
     expect(splitScript('\n\n  Xin   chào.\n\n', 100)).toEqual(['Xin chào.']);
+  });
+});
+
+describe('scriptWords', () => {
+  const heard = [
+    { text: 'Bố', startMs: 100, endMs: 400 },
+    { text: 'về', startMs: 400, endMs: 700 },
+    { text: 'méch', startMs: 800, endMs: 1200 },
+  ];
+  it('keeps the script spelling and whisper timings when the words line up', () => {
+    expect(scriptWords(heard, 'Bố về méc!')).toEqual([
+      { text: 'Bố', startMs: 100, endMs: 400 },
+      { text: 'về', startMs: 400, endMs: 700 },
+      { text: 'méc!', startMs: 800, endMs: 1200 },
+    ]);
+  });
+  it('spreads script words over the heard time when the counts differ, and drops emotion cues', () => {
+    const w = scriptWords(heard, '[cười] Bố về rồi nè');
+    expect(w.map((x) => x.text)).toEqual(['Bố', 'về', 'rồi', 'nè']);
+    expect(w[0]!.startMs).toBe(100);
+    expect(w.at(-1)!.endMs).toBe(1200);
+    for (let i = 1; i < w.length; i++) expect(w[i]!.startMs).toBeGreaterThanOrEqual(w[i - 1]!.startMs);
+  });
+  it('returns the heard words when the script is empty', () => {
+    expect(scriptWords(heard, '  ')).toEqual(heard);
   });
 });

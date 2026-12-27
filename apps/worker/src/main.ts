@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude } from '@vs/core';
+import { audioWavArgs, chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs } from '@vs/core';
+import { parseWhisperJson } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
 import { transcribeAsset } from './handlers/transcribe.ts';
 import { planVariants } from './handlers/plan.ts';
 import { chatEdit } from './handlers/chat.ts';
 import { duePublishJobs, publishPost, syncStats } from './handlers/publish.ts';
+import { makeVoiceover } from './handlers/voiceover.ts';
+import { KokoroEngine, VieneuSidecar } from './tts.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
 
@@ -42,7 +45,43 @@ async function askClaude(prompt: string, schema: Record<string, unknown>, cwd: s
 
 const publishCtx = { store, fetch, google: { clientId: config.googleClientId, clientSecret: config.googleClientSecret }, now: () => Date.now() };
 
+const vieneu = new VieneuSidecar(config.vieneuPython);
+const kokoro = new KokoroEngine();
+
+/** Word timings of a generated voice file (whisper, language known). */
+async function voiceWords(wav: string, lang: 'vi' | 'en') {
+  const tmp = `${wav}.16k.wav`;
+  const outBase = `${wav}.whisper`;
+  try {
+    await run(ffmpegBin, audioWavArgs(wav, tmp));
+    await run(config.whisperCli, whisperArgs({ model: config.whisperModel, wav: tmp, outBase, lang, vadModel: null }));
+    return parseWhisperJson(JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8'))).words;
+  } finally {
+    fs.rmSync(tmp, { force: true });
+    fs.rmSync(`${outBase}.json`, { force: true });
+  }
+}
+
 const handlers = {
+  voiceover: async (job: { payload: Record<string, unknown> }) =>
+    makeVoiceover(
+      {
+        store,
+        paths,
+        ffmpeg: (args) => run(ffmpegBin, args),
+        durationMs: async (f) => (await probe(ffprobeBin, f)).durationMs ?? 0,
+        transcribe: voiceWords,
+        engines: { vieneu: (t, v, o) => vieneu.synthesize(t, v, o), kokoro: (t, v, o) => kokoro.synthesize(t, v, o) },
+      },
+      {
+        projectId: String(job.payload.projectId),
+        text: String(job.payload.text ?? ''),
+        voiceId: String(job.payload.voiceId ?? ''),
+        lang: job.payload.lang === 'en' ? 'en' : 'vi',
+        speed: Math.min(1.5, Math.max(0.7, Number(job.payload.speed ?? 1))),
+        duck: Boolean(job.payload.duck),
+      },
+    ),
   publish: async (job: { payload: Record<string, unknown> }) => publishPost(publishCtx, String(job.payload.postId)),
   stats: async () => syncStats(publishCtx),
   plan: async (job: { payload: Record<string, unknown> }) =>
@@ -82,7 +121,7 @@ const handlers = {
 const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
-startLane(store, 'gpu', ['transcribe'], handlers, { signal: ac.signal });
+startLane(store, 'gpu', ['transcribe', 'voiceover'], handlers, { signal: ac.signal });
 startLane(store, 'ai', ['plan', 'chat'], handlers, { signal: ac.signal });
 startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
 
@@ -106,6 +145,7 @@ setInterval(beat, 5000).unref();
 for (const sig of ['SIGINT', 'SIGTERM'] as const)
   process.on(sig, () => {
     ac.abort();
+    vieneu.stop();
     store.close();
     process.exit(0);
   });

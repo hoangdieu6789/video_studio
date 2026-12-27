@@ -5,5 +5,8 @@ packages:
 # Packages allowed to run install scripts (pnpm 11+).
 allowBuilds:
   esbuild: true
+  # kokoro-js (built-in English voices) needs the ONNX Runtime binary.
+  onnxruntime-node: true
+  protobufjs: false
   sharp: true
   unrs-resolver: true

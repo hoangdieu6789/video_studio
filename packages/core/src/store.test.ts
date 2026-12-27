@@ -139,3 +139,10 @@ describe('chat', () => {
     ]);
   });
 });
+
+describe('assets.create with a path from the id', () => {
+  it('lets the caller build the file path from the new id', () => {
+    const a = store.assets.create({ name: 'voice', kind: 'audio', originalPath: (id) => `/data/voice/${id}.wav` });
+    expect(a.originalPath).toBe(`/data/voice/${a.id}.wav`);
+  });
+});

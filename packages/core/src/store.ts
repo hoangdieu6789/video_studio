@@ -38,7 +38,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover';
 
 export interface Job {
   id: string;
@@ -160,10 +160,12 @@ export function openStore(file: string) {
   const nextSeq = () => ++seq;
 
   const assets = {
-    create(input: { name: string; kind: MediaKind; originalPath: string }): Asset {
+    /** `originalPath` can be built from the new id (for files the app writes itself). */
+    create(input: { name: string; kind: MediaKind; originalPath: string | ((id: string) => string) }): Asset {
       const id = randomUUID();
+      const original = typeof input.originalPath === 'function' ? input.originalPath(id) : input.originalPath;
       db.prepare('INSERT INTO assets (id, name, kind, status, original_path, created_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-        id, input.name, input.kind, 'importing', input.originalPath, now(), nextSeq(),
+        id, input.name, input.kind, 'importing', original, now(), nextSeq(),
       );
       return assets.get(id)!;
     },
