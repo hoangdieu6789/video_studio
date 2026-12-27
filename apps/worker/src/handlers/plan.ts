@@ -22,7 +22,7 @@ const FRAME_EVERY_MS = 4000;
 const MAX_FRAMES = 10;
 
 /** A few small frames per clip so Claude can see the footage (Read tool on JPEG files). */
-async function extractFrames(ctx: PlanContext, dir: string, assetId: string, input: string, durationMs: number) {
+export async function extractFrames(ctx: Pick<PlanContext, 'ffmpeg'>, dir: string, assetId: string, input: string, durationMs: number) {
   fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
   const times: number[] = [];
   for (let t = 0; t < Math.max(1, durationMs) && times.length < MAX_FRAMES; t += Math.max(FRAME_EVERY_MS, durationMs / MAX_FRAMES)) times.push(Math.round(t));

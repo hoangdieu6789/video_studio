@@ -1,5 +1,6 @@
 import { audioDefaults, type AudioItem, type CaptionWord, type Project } from './schema.ts';
 import { STYLE_PRESETS } from './presets.ts';
+import { fillToFrames } from './plan.ts';
 
 /** The voice-over lives on its own audio track so it can be replaced or removed in one step. */
 export const VOICEOVER_TRACK = 'voiceover';
@@ -12,6 +13,8 @@ export interface VoiceoverInput {
   lang: 'en' | 'vi';
   /** Volume for the original clips while the voice plays (e.g. 0.2), or null to keep it. */
   duckVideo: number | null;
+  /** Repeat the clips so the whole voice fits (default: cut the voice at the end of the clips). */
+  extendVideo?: boolean;
 }
 
 function visualEndFrame(project: Project): number {
@@ -27,9 +30,10 @@ function setVideoVolume(project: Project, volume: number): Project['tracks'] {
 }
 
 /** Put a generated voice on the timeline: new audio track, captions from its words, AI voice label. */
-export function applyVoiceover(project: Project, v: VoiceoverInput): Project {
-  const fps = project.fps;
+export function applyVoiceover(input: Project, v: VoiceoverInput): Project {
+  const fps = input.fps;
   const voiceFrames = Math.max(1, Math.ceil((v.durationMs / 1000) * fps));
+  const project = v.extendVideo ? fillToFrames(input, voiceFrames) : input;
   const videoEnd = visualEndFrame(project);
   // Never make the video longer than the clips: cut the voice (and its captions) at the end.
   const durationFrames = videoEnd > 0 ? Math.min(voiceFrames, videoEnd) : voiceFrames;

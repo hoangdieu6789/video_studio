@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { audioWavArgs, chatJsonSchema, claudeArgs, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs, type Voice } from '@vs/core';
+import { audioWavArgs, chatJsonSchema, claudeArgs, ideaJsonSchema, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs, type Voice } from '@vs/core';
 import { parseWhisperJson } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
@@ -11,6 +11,7 @@ import { chatEdit } from './handlers/chat.ts';
 import { duePublishJobs, publishPost, syncStats } from './handlers/publish.ts';
 import { makeVoiceover } from './handlers/voiceover.ts';
 import { cloneVoice } from './handlers/voiceclone.ts';
+import { ideaToVideo } from './handlers/idea.ts';
 import { KokoroEngine, VieneuSidecar } from './tts.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
@@ -68,7 +69,28 @@ const voiceEngines = {
   kokoro: (t: string, v: Voice, o: string) => kokoro.synthesize(t, v.engineVoice, o),
 };
 
+const voiceCtx = {
+  store,
+  paths,
+  ffmpeg: (args: string[]) => run(ffmpegBin, args),
+  durationMs: async (f: string) => (await probe(ffprobeBin, f)).durationMs ?? 0,
+  transcribe: voiceWords,
+  engines: voiceEngines,
+};
+
 const handlers = {
+  idea: async (job: { payload: Record<string, unknown> }) =>
+    ideaToVideo(
+      { ...voiceCtx, claude: (prompt, cwd) => askClaude(prompt, ideaJsonSchema(), cwd, 15) },
+      {
+        idea: String(job.payload.idea ?? ''),
+        lang: job.payload.lang === 'en' ? 'en' : 'vi',
+        seconds: Math.min(90, Math.max(10, Number(job.payload.seconds ?? 30))),
+        style: (job.payload.style as never) ?? 'funny',
+        voiceId: String(job.payload.voiceId ?? ''),
+        assetIds: Array.isArray(job.payload.assetIds) ? job.payload.assetIds.map(String) : [],
+      },
+    ),
   voiceclone: async (job: { payload: Record<string, unknown> }) =>
     cloneVoice(
       { store, paths, ffmpeg: (args) => run(ffmpegBin, args), durationMs: async (f) => (await probe(ffprobeBin, f)).durationMs ?? 0, engines: voiceEngines },
@@ -133,7 +155,7 @@ const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
 startLane(store, 'gpu', ['transcribe', 'voiceover', 'voiceclone'], handlers, { signal: ac.signal });
-startLane(store, 'ai', ['plan', 'chat'], handlers, { signal: ac.signal });
+startLane(store, 'ai', ['plan', 'chat', 'idea'], handlers, { signal: ac.signal });
 startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
 
 // Scheduler: due posts every minute; channel stats every 6 hours (when a channel is connected).

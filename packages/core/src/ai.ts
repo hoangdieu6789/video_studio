@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { z } from 'zod';
-import { OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project } from '@vs/timeline';
+import { IdeaPlanSchema, OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project, type StyleId } from '@vs/timeline';
 
 /**
  * Claude Code as the planner/editor. We call the user's own logged-in `claude` CLI headless
@@ -42,6 +42,19 @@ function transcriptLines(words: CaptionWord[]): string[] {
   return lines;
 }
 
+/** Clips for a prompt: id, kind, name, length, frame files to look at, timed speech. */
+function clipList(assets: PromptAsset[], transcripts: Record<string, CaptionWord[]>): string {
+  return assets
+    .map((a) => {
+      const head = `- id ${a.id} · ${a.kind} · "${a.name}"${a.kind === 'video' ? ` · ${sec(a.durationMs)}` : ''}`;
+      const frames = a.frames.map((f) => `    frame: ${f.file} (at ${sec(f.atMs)})`).join('\n');
+      const words = transcripts[a.id];
+      const speech = words?.length ? `    speech:\n${transcriptLines(words).map((l) => `      ${l}`).join('\n')}` : '    speech: (none)';
+      return [head, frames, speech].join('\n');
+    })
+    .join('\n');
+}
+
 export function buildPlanPrompt(input: {
   brief: string;
   lang: 'vi' | 'en';
@@ -49,15 +62,7 @@ export function buildPlanPrompt(input: {
   assets: PromptAsset[];
   transcripts: Record<string, CaptionWord[]>;
 }): string {
-  const clips = input.assets
-    .map((a) => {
-      const head = `- id ${a.id} · ${a.kind} · "${a.name}"${a.kind === 'video' ? ` · ${sec(a.durationMs)}` : ''}`;
-      const frames = a.frames.map((f) => `    frame: ${f.file} (at ${sec(f.atMs)})`).join('\n');
-      const words = input.transcripts[a.id];
-      const speech = words?.length ? `    speech:\n${transcriptLines(words).map((l) => `      ${l}`).join('\n')}` : '    speech: (none)';
-      return [head, frames, speech].join('\n');
-    })
-    .join('\n');
+  const clips = clipList(input.assets, input.transcripts);
   return `You are a short-video editor for TikTok, YouTube Shorts and Reels (vertical 9:16).
 Look at the frame images with the Read tool, read the speech, then plan ${input.count} different edits.
 
@@ -105,6 +110,39 @@ function forClaude(schema: z.ZodType, opts: { unrepresentable?: 'any' } = {}): R
   const out = z.toJSONSchema(schema, { io: 'input', target: 'draft-7', ...opts }) as Record<string, unknown>;
   delete out.$schema;
   return out;
+}
+
+/** Characters a voice reads per second (Vietnamese and English are both about 15). */
+const CHARS_PER_SECOND = 15;
+
+/** "Idea -> video": write a voice-over script and pick footage that matches it. */
+export function buildIdeaPrompt(input: {
+  idea: string;
+  lang: 'vi' | 'en';
+  seconds: number;
+  style: StyleId;
+  assets: PromptAsset[];
+  transcripts: Record<string, CaptionWord[]>;
+}): string {
+  return `You are a short-video writer and editor for TikTok, YouTube Shorts and Reels (vertical 9:16).
+Turn the creator's idea into one finished short video made from their own footage.
+
+Idea: ${input.idea.trim()}
+
+Footage you can use (look at the frame images with the Read tool; times are in each clip's own time):
+${clipList(input.assets, input.transcripts)}
+
+Write:
+- script: the voice-over, in ${LANG_NAME[input.lang]}, about ${input.seconds} s long (about ${input.seconds * CHARS_PER_SECOND} characters). Spoken style, short sentences, a strong first line. You may add [cười] or [thở dài] for a laugh or a sigh (Vietnamese only).
+- hook: on-screen text for the first seconds (max 8 words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
+- segments: clips in order, using clip ids and startMs/endMs inside the clip, together about ${input.seconds} s. Pick footage that matches what the voice says at that moment. Prefer parts without important speech, because the voice-over plays on top (the clips' own sound is lowered).
+- style: ${input.style} is preferred (one of ${STYLE_IDS.join(', ')}). effect per segment: ${PLAN_EFFECTS.join(', ')}.
+- syntheticScene: true only if the edit shows a realistic scene that did not happen.
+Use only the footage listed; do not invent events that the footage cannot show.`;
+}
+
+export function ideaJsonSchema(): Record<string, unknown> {
+  return forClaude(IdeaPlanSchema);
 }
 
 export function planJsonSchema(): Record<string, unknown> {

@@ -86,3 +86,12 @@ describe('scriptWords', () => {
     expect(scriptWords(heard, '  ')).toEqual(heard);
   });
 });
+
+describe('applyVoiceover with extendVideo', () => {
+  it('repeats the clips so the whole voice fits instead of cutting it', () => {
+    const p = applyVoiceover(base(), { assetId: 'vo1', durationMs: 25_000, words: [{ text: 'x', startMs: 0, endMs: 24_000 }], lang: 'en', duckVideo: null, extendVideo: true });
+    expect(projectDurationFrames(p)).toBe(750);
+    expect(getVoiceover(p)?.durationFrames).toBe(750);
+    expect(p.captions?.words[0]!.endMs).toBe(24_000);
+  });
+});

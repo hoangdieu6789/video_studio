@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { dataPaths, openStore, type Store } from '@vs/core';
+import { ClaudeLoginError, dataPaths, openStore, type Store } from '@vs/core';
 import { createProject, getVoiceover } from '@vs/timeline';
 import { makeVoiceover, type VoiceContext } from './handlers/voiceover.ts';
 import { cloneVoice } from './handlers/voiceclone.ts';
+import { ideaToVideo } from './handlers/idea.ts';
 
 let dir: string;
 let store: Store;
@@ -147,5 +148,77 @@ describe('cloned voices', () => {
     const v = upload();
     const { c } = ctx();
     await expect(makeVoiceover(c, { projectId: project().id, text: 'x', voiceId: `custom:${v.id}`, lang: 'vi', speed: 1, duck: true })).rejects.toThrow(/voice/);
+  });
+});
+
+describe('ideaToVideo', () => {
+  function clips() {
+    const a = store.assets.create({ name: 'dad.mov', kind: 'video', originalPath: '/src/dad.mov' });
+    store.assets.update(a.id, { status: 'ready', durationMs: 20_000, proxyPath: '/p/dad.mp4', hasAudio: true });
+    const b = store.assets.create({ name: 'cat.jpg', kind: 'image', originalPath: '/src/cat.jpg' });
+    store.assets.update(b.id, { status: 'ready', thumbPath: '/t/cat.jpg' });
+    const v = store.assets.create({ name: 'Voice · x', kind: 'audio', originalPath: '/v/x.wav', origin: 'voice' });
+    store.assets.update(v.id, { status: 'ready', durationMs: 1000 });
+    return { a, b };
+  }
+
+  it('writes a script with Claude, builds the project from the chosen clips and adds the voice-over', async () => {
+    const { a, b } = clips();
+    const { c, synth } = ctx();
+    let prompt = '';
+    const r = await ideaToVideo(
+      {
+        ...c,
+        claude: async (p) => {
+          prompt = p;
+          return {
+            title: 'Mèo méc bố',
+            hook: 'Xem đến cuối 😹',
+            style: 'funny',
+            script: 'Bố ơi, ở nhà con bị bắt nạt!',
+            segments: [
+              { assetId: a.id, startMs: 1000, endMs: 3000, effect: 'zoomPunch' },
+              { assetId: b.id, startMs: 0, endMs: 2000, effect: 'kenburns' },
+            ],
+          };
+        },
+      },
+      { idea: 'con mèo méc bố', lang: 'vi', seconds: 30, style: 'funny', voiceId: 'vieneu:Trúc Ly', assetIds: [] },
+    );
+    expect(prompt).toContain('con mèo méc bố');
+    expect(prompt).toContain(a.id);
+    expect(prompt).not.toContain('Voice · x');
+    const row = store.projects.get(r.projectId)!;
+    expect(row.name).toBe('Mèo méc bố');
+    expect(row.timeline.style).toBe('funny');
+    expect(row.timeline.disclosure.aiVoice).toBe(true);
+    expect(synth[0]).toMatchObject({ engine: 'vieneu', text: 'Bố ơi, ở nhà con bị bắt nạt!' });
+    // the 3.5 s voice is longer than the 4 s of clips? no: 4 s of clips is enough, nothing repeated
+    expect(row.timeline.tracks.find((t) => t.kind === 'video')!.items.length).toBe(2);
+  });
+
+  it('uses only the clips the user picked', async () => {
+    const { a, b } = clips();
+    const { c } = ctx();
+    let prompt = '';
+    await ideaToVideo(
+      { ...c, claude: async (p) => ((prompt = p), { title: 't', hook: '', style: 'clean', script: 'Hi there.', segments: [{ assetId: a.id, startMs: 0, endMs: 5000 }] }) },
+      { idea: 'x', lang: 'en', seconds: 15, style: 'clean', voiceId: 'kokoro:af_heart', assetIds: [a.id] },
+    );
+    expect(prompt).toContain(a.id);
+    expect(prompt).not.toContain(b.id);
+  });
+
+  it('explains when Claude is logged out', async () => {
+    clips();
+    const { c } = ctx();
+    await expect(
+      ideaToVideo({ ...c, claude: async () => { throw new ClaudeLoginError(); } }, { idea: 'x', lang: 'en', seconds: 15, style: 'clean', voiceId: 'kokoro:af_heart', assetIds: [] }),
+    ).rejects.toThrow(/login/);
+  });
+
+  it('needs at least one clip', async () => {
+    const { c } = ctx();
+    await expect(ideaToVideo({ ...c, claude: async () => ({}) }, { idea: 'x', lang: 'en', seconds: 15, style: 'clean', voiceId: 'kokoro:af_heart', assetIds: [] })).rejects.toThrow(/clips/);
   });
 });

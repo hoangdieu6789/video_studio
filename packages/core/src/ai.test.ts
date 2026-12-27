@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { buildIdeaPrompt, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
 import { createProject } from '@vs/timeline';
 
 const assets = [
@@ -78,5 +78,28 @@ describe('claude auth status', () => {
     expect(parseClaudeAuth('{"loggedIn": true, "authMethod": "claude.ai"}')).toBe(true);
     expect(parseClaudeAuth('{\n  "loggedIn": false,\n  "authMethod": "none"\n}')).toBe(false);
     expect(parseClaudeAuth('error: unknown command')).toBe(false);
+  });
+});
+
+describe('buildIdeaPrompt', () => {
+  const p = buildIdeaPrompt({ idea: 'the cat tells dad what happened at home', lang: 'vi', seconds: 30, style: 'funny', assets, transcripts });
+  it('asks for a script that fits the length, in the right language', () => {
+    expect(p).toContain('the cat tells dad what happened at home');
+    expect(p).toMatch(/Vietnamese/);
+    expect(p).toContain('30 s');
+    expect(p).toMatch(/about 450 characters/);
+  });
+  it('lists the clips to choose from, with frames and speech', () => {
+    expect(p).toContain('frames/a1-4000.jpg');
+    expect(p).toMatch(/\[1\.2 s\] Bố ơi!/);
+  });
+  it('asks for the preferred style and for footage to match what the voice says', () => {
+    expect(p).toMatch(/style: funny/);
+    expect(p).toMatch(/match/i);
+  });
+  it('has a JSON schema with a script field (draft-07, no $schema)', () => {
+    const s = JSON.stringify(ideaJsonSchema());
+    expect(s).toContain('"script"');
+    expect(s).not.toContain('2020-12');
   });
 });
