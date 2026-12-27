@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Design tokens (docs/design.md). Dark-first tool UI: video pink on deep navy, timeline blue. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #0b1020;
+  --color-panel: #121a2e;
+  --color-card: #192134;
+  --color-card-hover: #1f2940;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-fg: #f1f5f9;
+  --color-muted: #94a3b8;
+  --color-primary: #ec4899;
+  --color-primary-hover: #f472b6;
+  --color-on-primary: #0b0b10;
+  --color-accent: #3b82f6;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-danger: #f87171;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@utility btn {
+  @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-on-primary hover:bg-primary-hover;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-card text-fg hover:bg-card-hover;
+}
+@utility panel {
+  @apply rounded-2xl border border-line bg-panel;
+}
+@utility label {
+  @apply text-xs font-semibold tracking-wider text-muted uppercase;
+}
