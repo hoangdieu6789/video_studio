@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, probe, run } from '@vs/core';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
+import { transcribeAsset } from './handlers/transcribe.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
 
@@ -32,6 +33,19 @@ console.log(`[worker] render concurrency: ${config.renderConcurrency}${requeued 
 const handlers = {
   ingest: async (job: { payload: Record<string, unknown> }) =>
     ingestAsset({ store, paths, ffmpeg: (args) => run(ffmpegBin, args), probe: (f) => probe(ffprobeBin, f) }, String(job.payload.assetId)),
+  transcribe: async (job: { payload: Record<string, unknown> }) =>
+    transcribeAsset(
+      {
+        store,
+        paths,
+        ffmpeg: (args) => run(ffmpegBin, args),
+        whisper: (args) => run(config.whisperCli, args),
+        model: config.whisperModel,
+        vadModel: fs.existsSync(config.whisperVadModel) ? config.whisperVadModel : null,
+      },
+      String(job.payload.assetId),
+      (job.payload.lang as 'auto' | 'vi' | 'en') ?? 'auto',
+    ),
   render: async (job: { payload: Record<string, unknown> }, progress: (p: number) => void) =>
     renderProject({ store, paths, renderer, baseUrl: config.internalUrl, ffmpeg: (args) => run(ffmpegBin, args) }, String(job.payload.projectId), progress),
 };
@@ -39,6 +53,7 @@ const handlers = {
 const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
+startLane(store, 'gpu', ['transcribe'], handlers, { signal: ac.signal });
 
 // The web app shows "worker running" while this file is fresh.
 const heartbeat = path.join(config.dataDir, 'worker.heartbeat');
