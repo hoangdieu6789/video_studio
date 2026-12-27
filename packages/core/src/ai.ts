@@ -1,0 +1,172 @@
+import { spawn } from 'node:child_process';
+import { z } from 'zod';
+import { OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project } from '@vs/timeline';
+
+/**
+ * Claude Code as the planner/editor. We call the user's own logged-in `claude` CLI headless
+ * (`-p`), ask for JSON that matches a schema, and allow only the Read tool (to look at frames).
+ */
+
+export class ClaudeLoginError extends Error {
+  constructor() {
+    super('Claude Code is not logged in. Run `claude` in a terminal, then `/login`.');
+    this.name = 'ClaudeLoginError';
+  }
+}
+
+export interface PromptAsset {
+  id: string;
+  name: string;
+  kind: 'video' | 'image' | 'audio';
+  durationMs: number;
+  frames: { file: string; atMs: number }[];
+}
+
+const sec = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const LANG_NAME = { vi: 'Vietnamese', en: 'English' } as const;
+
+function transcriptLines(words: CaptionWord[]): string[] {
+  // One line per short phrase, with its start time.
+  const lines: string[] = [];
+  let cur: CaptionWord[] = [];
+  const flush = () => {
+    if (cur.length) lines.push(`[${sec(cur[0]!.startMs)}] ${cur.map((w) => w.text).join(' ')}`);
+    cur = [];
+  };
+  for (const w of words) {
+    const prev = cur[cur.length - 1];
+    if (prev && (w.startMs - prev.endMs > 600 || cur.length >= 10)) flush();
+    cur.push(w);
+  }
+  flush();
+  return lines;
+}
+
+export function buildPlanPrompt(input: {
+  brief: string;
+  lang: 'vi' | 'en';
+  count: number;
+  assets: PromptAsset[];
+  transcripts: Record<string, CaptionWord[]>;
+}): string {
+  const clips = input.assets
+    .map((a) => {
+      const head = `- id ${a.id} · ${a.kind} · "${a.name}"${a.kind === 'video' ? ` · ${sec(a.durationMs)}` : ''}`;
+      const frames = a.frames.map((f) => `    frame: ${f.file} (at ${sec(f.atMs)})`).join('\n');
+      const words = input.transcripts[a.id];
+      const speech = words?.length ? `    speech:\n${transcriptLines(words).map((l) => `      ${l}`).join('\n')}` : '    speech: (none)';
+      return [head, frames, speech].join('\n');
+    })
+    .join('\n');
+  return `You are a short-video editor for TikTok, YouTube Shorts and Reels (vertical 9:16).
+Look at the frame images with the Read tool, read the speech, then plan ${input.count} different edits.
+
+Clips (times are in the clip's own time):
+${clips}
+
+What the creator wants: ${input.brief.trim() || 'a fun, engaging short video'}
+
+Rules:
+- Return ${input.count} different plans (different style and story angle each), as {"plans": [...]}.
+- style is one of: ${STYLE_IDS.join(', ')}. effect per segment is one of: ${PLAN_EFFECTS.join(', ')}.
+- segments use clip ids and startMs/endMs inside the clip. Keep each video between 10 and 60 s.
+- Cut boring parts and pauses; keep sentences whole; the first 2 seconds must grab attention.
+- hook: short on-screen text for the first seconds (max 8 words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
+- Set syntheticScene to true when the edit makes a realistic scene that did not happen (e.g. fake security-cam footage).
+- Use the creator's real footage; do not invent events that are not in the clips.`;
+}
+
+export function buildChatPrompt(input: { message: string; project: Project; transcripts: Record<string, CaptionWord[]> }): string {
+  const speech = Object.entries(input.transcripts)
+    .map(([id, words]) => `clip ${id}:\n${transcriptLines(words).map((l) => `  ${l}`).join('\n')}`)
+    .join('\n');
+  return `You edit a short vertical video. The timeline JSON is below (frames at ${input.project.fps} fps; caption times in ms).
+
+Timeline:
+${JSON.stringify(input.project)}
+
+Speech (clip time):
+${speech || '(none)'}
+
+Request from the creator: ${input.message}
+
+Reply with {"reply": "...", "ops": [...]}. reply: one or two short sentences about what you changed, in the creator's language.
+ops: edit operations, applied in order. Allowed ops:
+- {"op":"updateItem","itemId":"...","patch":{...}} change fields of a clip/text item (durationFrames, trimInFrame, focusX, speed, volume, effects, text, position)
+- {"op":"addItem","trackId":"...","item":{...}} / {"op":"removeItem","itemId":"..."} / {"op":"addTrack","track":{...}}
+- {"op":"setStyle","style":"${STYLE_IDS.join('|')}"}
+- {"op":"setCaptions","captions":{...}} (styleId: ${CAPTION_STYLES.join('|')}; y = vertical position in %; keep the words) or null to remove
+- {"op":"setDisclosure","disclosure":{"syntheticScenes":true}} / {"op":"rename","name":"..."}
+Keep clips on the main video track back to back (startFrame of each = end of the one before). Return "ops": [] if nothing should change.`;
+}
+
+/** JSON Schema for the Claude CLI: draft-07 and no `$schema` key (it rejects draft 2020-12). */
+function forClaude(schema: z.ZodType, opts: { unrepresentable?: 'any' } = {}): Record<string, unknown> {
+  const out = z.toJSONSchema(schema, { io: 'input', target: 'draft-7', ...opts }) as Record<string, unknown>;
+  delete out.$schema;
+  return out;
+}
+
+export function planJsonSchema(): Record<string, unknown> {
+  return forClaude(PlanListSchema);
+}
+
+const ChatReplySchema = z.object({ reply: z.string(), ops: z.array(OpSchema) });
+export type ChatReply = z.infer<typeof ChatReplySchema>;
+
+export function chatJsonSchema(): Record<string, unknown> {
+  return forClaude(ChatReplySchema, { unrepresentable: 'any' });
+}
+
+export function parseChatReply(data: unknown): ChatReply {
+  return ChatReplySchema.parse(data);
+}
+
+export function claudeArgs(opts: { schema: Record<string, unknown>; maxTurns: number; model?: string }): string[] {
+  const args = ['-p', '--output-format', 'json', '--json-schema', JSON.stringify(opts.schema), '--allowedTools', 'Read', '--max-turns', String(opts.maxTurns)];
+  if (opts.model) args.push('--model', opts.model);
+  return args;
+}
+
+const LOGIN = /authenticate|\/login|not logged in|OAuth/i;
+
+export function parseClaudeOutput(stdout: string): { data: unknown; sessionId: string | null; costUsd: number } {
+  let out: { is_error?: boolean; result?: string; structured_output?: unknown; session_id?: string; total_cost_usd?: number };
+  try {
+    out = JSON.parse(stdout);
+  } catch {
+    throw new Error(`unreadable Claude output: ${stdout.slice(0, 200)}`);
+  }
+  if (out.is_error) {
+    if (LOGIN.test(out.result ?? '')) throw new ClaudeLoginError();
+    throw new Error(`Claude: ${out.result ?? 'unknown error'}`);
+  }
+  if (out.structured_output === undefined) throw new Error(`Claude returned no structured output: ${(out.result ?? '').slice(0, 200)}`);
+  return { data: out.structured_output, sessionId: out.session_id ?? null, costUsd: out.total_cost_usd ?? 0 };
+}
+
+/** Run `claude` with the prompt on stdin, in `cwd` (where the frame files are). */
+export function runClaude(cli: string, args: string[], prompt: string, cwd: string, timeoutMs = 300_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cli, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => {
+      child.kill('SIGTERM');
+      reject(new Error('Claude took too long (5 min)'));
+    }, timeoutMs);
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on('close', () => {
+      clearTimeout(timer);
+      // The CLI prints its JSON even when it fails, so let the parser decide.
+      if (out.trim()) resolve(out);
+      else reject(new Error(`claude produced no output: ${err.slice(-400)}`));
+    });
+    child.stdin.end(prompt);
+  });
+}
