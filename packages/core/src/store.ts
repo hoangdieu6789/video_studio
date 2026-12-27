@@ -108,6 +108,8 @@ const MIGRATIONS = [
      preview_path TEXT, error TEXT, created_at TEXT NOT NULL, seq INTEGER NOT NULL);`,
   // Voice-overs made before the origin column existed.
   `UPDATE assets SET origin = 'voice' WHERE kind = 'audio' AND original_path LIKE '%/voice/%';`,
+  // Follower counts typed in by hand for platforms without an API (TikTok).
+  `CREATE TABLE audience (platform TEXT NOT NULL, day TEXT NOT NULL, followers INTEGER NOT NULL, PRIMARY KEY (platform, day));`,
 ];
 
 export interface CustomVoiceRow {
@@ -426,7 +428,30 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, voices, jobs, renders, transcripts, chat, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  const audience = {
+    record(platform: string, followers: number, day = now().slice(0, 10)): void {
+      db.prepare('INSERT INTO audience (platform, day, followers) VALUES (?, ?, ?) ON CONFLICT(platform, day) DO UPDATE SET followers = excluded.followers').run(
+        platform,
+        day,
+        Math.max(0, Math.round(followers)),
+      );
+    },
+    /** Latest count, and the pace per day since the oldest count (null pace with one count). */
+    latest(platform: string): { followers: number; day: string; perDay: number | null } | null {
+      const rows = db.prepare('SELECT day, followers FROM audience WHERE platform = ? ORDER BY day').all(platform) as Row[];
+      if (!rows.length) return null;
+      const first = rows[0]!;
+      const last = rows.at(-1)!;
+      const days = (Date.parse(last.day as string) - Date.parse(first.day as string)) / 864e5;
+      return {
+        followers: last.followers as number,
+        day: last.day as string,
+        perDay: days > 0 ? ((last.followers as number) - (first.followers as number)) / days : null,
+      };
+    },
+  };
+
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
