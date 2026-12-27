@@ -87,3 +87,11 @@ describe('money', () => {
     expect(store.money.totals('2026-12-01', '2026-12-01').revenue).toBe(1.5);
   });
 });
+
+describe('channels', () => {
+  it('keeps channel snapshots in order', () => {
+    store.channels.add({ accountId: 'a', subscribers: 10, shortsViews90d: 1000, watchHours12m: 1, capturedAt: '2026-12-01T00:00:00Z' });
+    store.channels.add({ accountId: 'a', subscribers: 30, shortsViews90d: 5000, watchHours12m: 2, capturedAt: '2026-12-08T00:00:00Z' });
+    expect(store.channels.history('a').map((c) => c.subscribers)).toEqual([10, 30]);
+  });
+});

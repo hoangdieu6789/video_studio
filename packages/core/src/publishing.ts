@@ -21,6 +21,9 @@ export const PUBLISHING_MIGRATION = `
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL, amount_usd REAL NOT NULL, date TEXT NOT NULL,
     note TEXT NOT NULL, daily_key TEXT UNIQUE, created_at TEXT NOT NULL);
   CREATE INDEX money_date ON money(date);
+  CREATE TABLE channel_snapshots (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL, subscribers INTEGER NOT NULL,
+    shorts_views_90d INTEGER NOT NULL, watch_hours_12m REAL NOT NULL, captured_at TEXT NOT NULL);
 `;
 
 export type Platform = 'youtube' | 'tiktok' | 'instagram' | 'facebook';
@@ -65,6 +68,14 @@ export interface Metric {
   comments: number;
   shares: number;
   watchSeconds: number;
+  capturedAt: string;
+}
+
+export interface ChannelSnapshot {
+  accountId: string;
+  subscribers: number;
+  shortsViews90d: number;
+  watchHours12m: number;
   capturedAt: string;
 }
 
@@ -239,5 +250,23 @@ export function publishingRepos(db: DatabaseSync, nextSeq: () => number) {
     },
   };
 
-  return { accounts, posts, metrics, money };
+  const channels = {
+    add(c: ChannelSnapshot): void {
+      db.prepare('INSERT INTO channel_snapshots (account_id, subscribers, shorts_views_90d, watch_hours_12m, captured_at) VALUES (?, ?, ?, ?, ?)').run(
+        c.accountId, c.subscribers, c.shortsViews90d, c.watchHours12m, c.capturedAt,
+      );
+    },
+    /** Snapshots of one account, oldest first (for pace and charts). */
+    history(accountId: string, limit = 120): ChannelSnapshot[] {
+      return (db.prepare('SELECT * FROM channel_snapshots WHERE account_id = ? ORDER BY seq DESC LIMIT ?').all(accountId, limit) as Row[]).reverse().map((r) => ({
+        accountId: r.account_id as string,
+        subscribers: r.subscribers as number,
+        shortsViews90d: r.shorts_views_90d as number,
+        watchHours12m: r.watch_hours_12m as number,
+        capturedAt: r.captured_at as string,
+      }));
+    },
+  };
+
+  return { accounts, posts, metrics, money, channels };
 }
