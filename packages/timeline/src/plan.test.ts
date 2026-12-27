@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyPlan, EditPlanSchema, localPlans, PlanListSchema, type EditPlan } from './plan.ts';
+import { applyPlan, EditPlanSchema, fillToFrames, IdeaPlanSchema, localPlans, PlanListSchema, type EditPlan } from './plan.ts';
+import { projectDurationFrames } from './project.ts';
 import { createProject } from './project.ts';
 import type { CaptionWord } from './schema.ts';
 
@@ -91,5 +92,31 @@ describe('story hook', () => {
     const words = 'Của thân thích, ở nhà bị áp lức'.split(' ').map((t, i) => w(t, i * 300, i * 300 + 250));
     const plans = localPlans({ assets: { a: assets.a }, order: ['a'], count: 3, transcripts: { a: words } });
     expect(plans[2]!.hook).toBe('“Của thân thích”');
+  });
+});
+
+describe('IdeaPlanSchema', () => {
+  it('is an edit plan plus the voice-over script', () => {
+    expect(IdeaPlanSchema.safeParse({ ...plan, script: 'Bố về rồi!' }).success).toBe(true);
+    expect(IdeaPlanSchema.safeParse({ ...plan, script: '' }).success).toBe(false);
+  });
+});
+
+describe('fillToFrames', () => {
+  it('repeats the clips in order until the video is long enough, cutting the last piece', () => {
+    const r = applyPlan(base(), plan, assets);
+    if (!r.ok) throw new Error(r.error);
+    const filled = fillToFrames(r.project, 400);
+    const items = filled.tracks.find((t) => t.kind === 'video')!.items;
+    expect(projectDurationFrames(filled)).toBe(400);
+    expect(items.length).toBe(6);
+    expect(items[3]).toMatchObject({ assetId: 'a', startFrame: 210, durationFrames: 90 });
+    expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+    expect(items.at(-1)!.durationFrames).toBe(400 - 360);
+  });
+  it('leaves a long enough video alone', () => {
+    const r = applyPlan(base(), plan, assets);
+    if (!r.ok) throw new Error(r.error);
+    expect(fillToFrames(r.project, 100)).toEqual(r.project);
   });
 });

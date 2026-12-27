@@ -173,3 +173,29 @@ export function localPlans(input: {
     });
   });
 }
+
+/** What "idea -> video" asks the planner for: an edit plan plus the voice-over script. */
+export const IdeaPlanSchema = EditPlanSchema.extend({
+  /** What the voice says, in the video language. */
+  script: z.string().trim().min(1).max(3000),
+});
+export type IdeaPlan = z.infer<typeof IdeaPlanSchema>;
+
+/**
+ * Make the main video track at least `frames` long by repeating its clips in order (the voice-over
+ * may be longer than the chosen footage). The last repeated piece is cut to fit.
+ */
+export function fillToFrames(project: Project, frames: number): Project {
+  const track = project.tracks.find((t) => t.kind === 'video');
+  if (!track || !track.items.length) return project;
+  const end = (items: Item[]) => items.reduce((n, i) => Math.max(n, i.startFrame + i.durationFrames), 0);
+  if (end(track.items) >= frames) return project;
+  const items: Item[] = [...track.items];
+  const source = track.items;
+  for (let n = 0; end(items) < frames; n++) {
+    const src = source[n % source.length]!;
+    const start = end(items);
+    items.push({ ...structuredClone(src), id: `${src.id}-r${Math.floor(n / source.length) + 1}`, startFrame: start, durationFrames: Math.min(src.durationFrames, frames - start) });
+  }
+  return { ...project, tracks: project.tracks.map((t) => (t === track ? { ...t, items } : t)) };
+}
