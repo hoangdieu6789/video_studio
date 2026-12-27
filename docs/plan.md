@@ -90,7 +90,7 @@ P0: projects + import (ffprobe, proxies, thumbs) · word-level captions vi/en, 4
 1080x1920 export, no watermark · YouTube publish + schedule · TikTok assisted post · AI disclosure
 flags per video · provenance log (raw footage + project kept).
 P1: Instagram/Facebook/Threads publish · stats pull (1h/24h/72h/7d/28d) + Insights page ·
-originality check vs past posts · EN/VI voice-over (built-in VieNeu-TTS + Kokoro, done; Gemini TTS optional later) · music log + ducking · idea -> video ·
+originality check vs past posts · EN/VI voice-over (built-in VieNeu-TTS + Kokoro, done; Gemini TTS optional later) · music log + ducking (done) · idea -> video ·
 edit by transcript · title/hashtag suggestions per platform and language.
 P2: Gemini clip/image generation with budget · beat sync · reframe 16:9 -> 9:16 · earnings estimator
 (viewer country mix, 30% US tax) · hook score · long-form compilations for watch hours.

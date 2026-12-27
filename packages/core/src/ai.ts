@@ -170,3 +170,12 @@ export function runClaude(cli: string, args: string[], prompt: string, cwd: stri
     child.stdin.end(prompt);
   });
 }
+
+/** `claude auth status` prints JSON with `loggedIn`. Anything else counts as logged out. */
+export function parseClaudeAuth(stdout: string): boolean {
+  try {
+    return (JSON.parse(stdout) as { loggedIn?: unknown }).loggedIn === true;
+  } catch {
+    return false;
+  }
+}

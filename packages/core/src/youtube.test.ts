@@ -113,3 +113,12 @@ describe('suggestPostText', () => {
     expect(s.title.length).toBeLessThanOrEqual(100);
   });
 });
+
+describe('suggestPostText music credit', () => {
+  it('adds the music credit to the description', async () => {
+    const { setMusic } = await import('@vs/timeline');
+    const p = setMusic(createProject({ id: 'p', name: 'Dad', assets: [{ id: 'v', kind: 'video', durationMs: 5000 }] }), { assetId: 'm', durationMs: 5000, volume: 0.2, duck: true, credit: 'Sunny by Kevin MacLeod (CC BY 4.0)' });
+    expect(suggestPostText(p, 'youtube', 'en').description).toContain('Music: Sunny by Kevin MacLeod (CC BY 4.0)');
+    expect(suggestPostText(p, 'tiktok', 'vi').description).toContain('Nhạc: Sunny by Kevin MacLeod (CC BY 4.0)');
+  });
+});

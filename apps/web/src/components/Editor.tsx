@@ -31,6 +31,7 @@ import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
 import { ChatPanel } from './ChatPanel';
 import { VoicePanel } from './VoicePanel';
+import { MusicPanel } from './MusicPanel';
 import { VariantsDialog } from './VariantsDialog';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -91,6 +92,12 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
     return [...m.values()];
   }, [assets, live.assets]);
   const byId = useMemo(() => new Map(allAssets.map((a) => [a.id, a])), [allAssets]);
+  // Every asset including ones still importing (the music picker shows upload progress).
+  const knownAssets = useMemo(() => {
+    const m = new Map(assets.map((a) => [a.id, a]));
+    for (const a of live.assets) m.set(a.id, a);
+    return [...m.values()];
+  }, [assets, live.assets]);
   const inputProps: RenderProps = useMemo(() => {
     const map: RenderProps['assets'] = {};
     for (const a of allAssets) map[a.id] = { url: `/api/assets/${a.id}/file?variant=proxy`, kind: a.kind };
@@ -219,6 +226,13 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
               {t('voice.title')}
             </h2>
             <VoicePanel project={project} change={change} jobs={live.jobs} beforeSend={saveNow} />
+          </section>
+
+          <section aria-labelledby="music-h">
+            <h2 id="music-h" className="label mb-3">
+              {t('music.title')}
+            </h2>
+            <MusicPanel project={project} change={change} assets={knownAssets} />
           </section>
 
           <section aria-labelledby="chat-h">

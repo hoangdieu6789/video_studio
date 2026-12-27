@@ -36,6 +36,7 @@ export function setMusic(project: Project, m: MusicInput): Project {
     trimInFrame: 0,
     volume: m.volume,
     loop: musicFrames < end,
+    sourceFrames: musicFrames,
     fadeInFrames: Math.round(fps * 0.5),
     fadeOutFrames: Math.round(fps * 1.5),
     duckUnderSpeech: m.duck,

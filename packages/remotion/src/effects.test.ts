@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '@vs/timeline';
-import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume } from './effects.ts';
+import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume, loopSegments } from './effects.ts';
 
 const item = (effects: VideoItem['effects'], durationFrames = 60): VideoItem => ({
   id: 'i',
@@ -81,7 +81,7 @@ describe('coverObjectPosition', () => {
 });
 
 describe('audioVolume', () => {
-  const music = { id: 'music', type: 'audio' as const, assetId: 'm', startFrame: 0, durationFrames: 300, trimInFrame: 0, volume: 0.4, loop: true, fadeInFrames: 15, fadeOutFrames: 45, duckUnderSpeech: true, credit: '' };
+  const music = { id: 'music', type: 'audio' as const, assetId: 'm', startFrame: 0, durationFrames: 300, trimInFrame: 0, volume: 0.4, loop: true, sourceFrames: 180, fadeInFrames: 15, fadeOutFrames: 45, duckUnderSpeech: true, credit: '' };
   const speech: [number, number][] = [[100, 160]];
 
   it('fades in from silence and out to silence', () => {
@@ -100,5 +100,20 @@ describe('audioVolume', () => {
   it('ignores speech when ducking is off, and plain audio keeps its volume', () => {
     expect(audioVolume({ ...music, duckUnderSpeech: false }, 130, speech)).toBeCloseTo(0.4);
     expect(audioVolume({ ...music, fadeInFrames: 0, fadeOutFrames: 0, duckUnderSpeech: false, volume: 1 }, 0, speech)).toBe(1);
+  });
+});
+
+describe('loopSegments', () => {
+  const base = { id: 'music', type: 'audio' as const, assetId: 'm', startFrame: 0, durationFrames: 400, trimInFrame: 0, volume: 0.4, loop: true, fadeInFrames: 15, fadeOutFrames: 45, duckUnderSpeech: true, credit: '', sourceFrames: 180 };
+  it('repeats the file back to back to fill the item; each piece knows its offset in the item', () => {
+    expect(loopSegments(base)).toEqual([
+      { from: 0, durationFrames: 180, offset: 0 },
+      { from: 180, durationFrames: 180, offset: 180 },
+      { from: 360, durationFrames: 40, offset: 360 },
+    ]);
+  });
+  it('is one piece when not looping or the length is unknown', () => {
+    expect(loopSegments({ ...base, loop: false })).toEqual([{ from: 0, durationFrames: 400, offset: 0 }]);
+    expect(loopSegments({ ...base, sourceFrames: 0 })).toEqual([{ from: 0, durationFrames: 400, offset: 0 }]);
   });
 });

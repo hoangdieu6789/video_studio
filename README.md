@@ -34,6 +34,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Clone my voice**: record 8-15 s in the browser (or upload a file), tick the consent box, and
   VieNeu-TTS makes a voice from it in about 10 s. The cloned voice reads Vietnamese and English, stays
   on this Mac, and can be deleted. Only clone your own voice or one you have permission to use.
+- **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
+  dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
+  descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
 - **Publish**: YouTube Shorts upload through the official API (with the AI label and scheduling).
   TikTok, Instagram and Facebook: the app makes the caption and opens the upload page; you post and
   click "I posted it" (TikTok's API only allows private posts for personal tools).

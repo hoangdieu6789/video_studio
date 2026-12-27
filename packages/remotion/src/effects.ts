@@ -133,3 +133,17 @@ export function audioVolume(item: AudioItem, f: number, speech: [number, number]
   }
   return v;
 }
+
+/**
+ * Pieces to play a looping audio item: the file back to back. Each piece plays from the file start;
+ * `offset` is its position inside the item, so fades and ducking use item time (Remotion's own
+ * `loop` restarts the volume callback's frame on every repeat).
+ */
+export function loopSegments(item: AudioItem): { from: number; durationFrames: number; offset: number }[] {
+  if (!item.loop || item.sourceFrames <= 0) return [{ from: 0, durationFrames: item.durationFrames, offset: 0 }];
+  const out: { from: number; durationFrames: number; offset: number }[] = [];
+  for (let at = 0; at < item.durationFrames; at += item.sourceFrames) {
+    out.push({ from: at, durationFrames: Math.min(item.sourceFrames, item.durationFrames - at), offset: at });
+  }
+  return out;
+}

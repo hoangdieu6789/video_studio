@@ -247,5 +247,8 @@ describe('chatEdit', () => {
   it('fails clearly on bad ops', async () => {
     const p = store.projects.create('x', (id) => createProject({ id, name: 'x', assets: [] }));
     await expect(chatEdit({ store, claude: async () => ({ reply: 'ok', ops: [{ op: 'removeItem', itemId: 'nope' }] }) }, { projectId: p.id, message: 'x' })).rejects.toThrow(/no item/);
+    // the failure is kept in the chat so the message is not left without an answer
+    expect(store.chat.list(p.id).map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(store.chat.list(p.id)[1]!.text).toMatch(/^⚠️/);
   });
 });

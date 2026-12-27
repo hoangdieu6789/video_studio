@@ -5,7 +5,7 @@ import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import '@fontsource/be-vietnam-pro/900.css';
 import '@fontsource/roboto-mono/500.css';
-import { audioVolume, coverObjectPosition, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
+import { audioVolume, coverObjectPosition, loopSegments, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
 import { Captions } from './Captions.tsx';
 import { SecurityOverlay, Vignette } from './overlays.tsx';
 import type { RenderProps } from './props.ts';
@@ -111,7 +111,11 @@ export function Main({ project, assets }: RenderProps) {
           // The editor may show a new voice-over a moment before its asset list updates.
           i.type === 'audio' && assets[i.assetId] ? (
             <Sequence key={i.id} from={i.startFrame} durationInFrames={i.durationFrames} name={i.id}>
-              <Audio src={assets[i.assetId]!.url} trimBefore={i.trimInFrame} loop={i.loop} volume={(f) => audioVolume(i, f, speech)} />
+              {loopSegments(i).map((seg) => (
+                <Sequence key={seg.offset} from={seg.from} durationInFrames={seg.durationFrames} name={`${i.id}-${seg.offset}`}>
+                  <Audio src={assets[i.assetId]!.url} trimBefore={seg.offset ? 0 : i.trimInFrame} volume={(f) => audioVolume(i, seg.offset + f, speech)} />
+                </Sequence>
+              ))}
             </Sequence>
           ) : null,
         ),
