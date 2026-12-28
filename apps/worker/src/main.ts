@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { audioWavArgs, chatJsonSchema, claudeArgs, ideaJsonSchema, momentsJsonSchema, hooksJsonSchema, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs, type Voice } from '@vs/core';
+import { audioWavArgs, chatJsonSchema, claudeArgs, ideaJsonSchema, momentsJsonSchema, hooksJsonSchema, compilationJsonSchema, dataPaths, findBinary, loadConfig, loadWorkspaceEnv, openStore, parseClaudeOutput, planJsonSchema, probe, run, runClaude, whisperArgs, type Voice } from '@vs/core';
 import { parseWhisperJson } from '@vs/timeline';
 import { ingestAsset } from './handlers/ingest.ts';
 import { renderProject } from './handlers/render.ts';
@@ -13,6 +13,7 @@ import { makeVoiceover } from './handlers/voiceover.ts';
 import { cloneVoice } from './handlers/voiceclone.ts';
 import { ideaToVideo } from './handlers/idea.ts';
 import { findMomentsInLibrary, suggestHooks } from './handlers/moments.ts';
+import { makeCompilation } from './handlers/compile.ts';
 import { KokoroEngine, VieneuSidecar } from './tts.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
@@ -80,6 +81,11 @@ const voiceCtx = {
 };
 
 const handlers = {
+  compile: async (job: { payload: Record<string, unknown> }) =>
+    makeCompilation(
+      { store, claude: (prompt) => askClaude(prompt, compilationJsonSchema(), path.join(paths.ai, 'compile'), 3) },
+      { projectIds: Array.isArray(job.payload.projectIds) ? job.payload.projectIds.map(String) : [], lang: job.payload.lang === 'en' ? 'en' : 'vi' },
+    ),
   hooks: async (job: { payload: Record<string, unknown> }) =>
     suggestHooks(
       { store, claude: (prompt) => askClaude(prompt, hooksJsonSchema(), path.join(paths.ai, String(job.payload.projectId)), 3) },
@@ -170,7 +176,7 @@ const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
 startLane(store, 'gpu', ['transcribe', 'voiceover', 'voiceclone'], handlers, { signal: ac.signal });
-startLane(store, 'ai', ['plan', 'chat', 'idea', 'moments', 'hooks'], handlers, { signal: ac.signal });
+startLane(store, 'ai', ['plan', 'chat', 'idea', 'moments', 'hooks', 'compile'], handlers, { signal: ac.signal });
 startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
 
 // Scheduler: due posts every minute; channel stats every 6 hours (when a channel is connected).

@@ -88,7 +88,9 @@ export function hookCheck(project: Project): { score: number; issues: HookIssue[
   const hook = getHook(project).trim();
   if (!hook) issues.push({ id: 'noHook', fix: null });
   else if (hook.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length > HOOK_MAX_WORDS) issues.push({ id: 'longHook', fix: null });
-  if (totalMs > 60_000) issues.push({ id: 'tooLong', seconds: totalMs / 1000, fix: null });
+  if (project.kind === 'compilation') {
+    // long on purpose: no Shorts length rules
+  } else if (totalMs > 60_000) issues.push({ id: 'tooLong', seconds: totalMs / 1000, fix: null });
   else if (totalMs > 0 && totalMs < 5000) issues.push({ id: 'tooShort', seconds: totalMs / 1000, fix: null });
   const score = Math.max(0, 100 - issues.reduce((n, i) => n + PENALTY[i.id], 0));
   return { score, issues };

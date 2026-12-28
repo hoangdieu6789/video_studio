@@ -10,6 +10,7 @@ import {
   tokenRequestBody,
   uploadVideo,
   videoStats,
+  videoUrl,
   parseRetentionCurve,
   parseVideoAnalytics,
   type GoogleTokens,
@@ -70,7 +71,8 @@ export async function publishPost(ctx: PublishContext, postId: string) {
     const cover = render.path.replace(/\.mp4$/, '.jpg');
     // Custom thumbnails need a verified channel; a failure here should not fail the post.
     if (fs.existsSync(cover)) await setThumbnail(ctx.fetch, token, id, fs.readFileSync(cover)).catch(() => {});
-    ctx.store.posts.update(postId, { status: 'published', remoteId: id, remoteUrl: `https://youtube.com/shorts/${id}`, publishedAt: new Date(ctx.now()).toISOString(), error: null });
+    const kind = ctx.store.projects.get(post.projectId)?.timeline.kind ?? 'short';
+    ctx.store.posts.update(postId, { status: 'published', remoteId: id, remoteUrl: videoUrl(id, kind), publishedAt: new Date(ctx.now()).toISOString(), error: null });
     return { status: 'published', videoId: id };
   } catch (e) {
     ctx.store.posts.update(postId, { status: 'failed', error: (e as Error).message.slice(0, 1000), attempts: post.attempts + 1 });

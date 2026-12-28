@@ -40,6 +40,11 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **Long video (compilation)**: pick finished shorts in order; Claude orders them and writes chapter
+  titles, a title and a hook. The app joins them into one long video (captions, voice-overs and
+  music move with each part, a chapter card at each start). Post text gets YouTube chapters
+  ("0:00 …", only when YouTube would accept them) and no #Shorts. Aim for 8+ minutes, and add
+  something new (intro voice-over, comments) so it is not seen as reused content.
 - **Hook check** (editor): a score out of 100 and simple rules for the first second: no talking at
   the start, no hook text or a long one (over 7 words), a silent tail, under 5 s or over 60 s.
   One-click fixes cut the silent start or end (captions stay in sync). "Suggest 3 hooks" asks
