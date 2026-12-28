@@ -30,3 +30,17 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   store().projects.remove(id);
   return new Response(null, { status: 204 });
 }
+
+/** { action: 'archive' | 'unarchive' } hides / shows a project; 'keep' archives the rest of its family. */
+export async function PATCH(req: Request, ctx: Ctx) {
+  const { id } = await ctx.params;
+  const body = (await req.json().catch(() => null)) as { action?: string } | null;
+  const s = store();
+  if (!s.projects.get(id)) return Response.json({ error: 'not found' }, { status: 404 });
+  if (body?.action === 'keep') return Response.json({ archived: s.projects.keepOnly(id) });
+  if (body?.action === 'archive' || body?.action === 'unarchive') {
+    s.projects.setArchived(id, body.action === 'archive');
+    return new Response(null, { status: 204 });
+  }
+  return Response.json({ error: 'bad action' }, { status: 400 });
+}

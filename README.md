@@ -46,6 +46,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   app, no Terminal needed (logs in `<data>/logs/worker.log`).
 - **Post it** (editor, on each export): one sheet for several platforms. TikTok and YouTube are
   ticked by default; one post per platform with the same text (#Shorts added only on YouTube Shorts).
+- **Projects**: status on each card (draft / exported / posted on …), filter by posted state,
+  versions of a video grouped with "Keep this one" (archives the others, nothing deleted).
+  Publish shows only the newest export that still needs posting; the rest are under "More exports".
 - **TikTok Shop**: keep TikTok Shop products (link, price, commission %), see your cart access
   (links only under 200 followers, up to 7 shoppable videos a week at 200-999, full affiliate from
   1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an

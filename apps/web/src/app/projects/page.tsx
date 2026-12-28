@@ -1,23 +1,33 @@
 import Link from 'next/link';
 import { FolderOpen } from 'lucide-react';
+import { groupFamilies, projectStatus } from '@vs/core';
 import { Page, PageHeader } from '@/components/ui';
+import { ProjectsClient } from '@/components/ProjectsClient';
 import { getT, store } from '@/lib/server';
-import { formatDuration } from '@/lib/format';
 import { framesToMs, projectDurationFrames } from '@vs/timeline';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Projects' };
 
 export default async function ProjectsPage() {
-  const { t, locale } = await getT();
+  const { t } = await getT();
   const s = store();
+  const renders = s.renders.list();
+  const posts = s.posts.list({ limit: 5000 });
   const rows = s.projects.list().map((p) => {
     const full = s.projects.get(p.id)!;
     const first = full.timeline.tracks.flatMap((tr) => tr.items).find((i) => 'assetId' in i && i.type !== 'audio');
-    const thumbId = first && 'assetId' in first ? first.assetId : null;
-    return { ...p, style: full.timeline.style, durationMs: framesToMs(projectDurationFrames(full.timeline), full.timeline.fps), thumbId };
+    const status = projectStatus(p.id, renders, posts);
+    return {
+      ...p,
+      style: full.timeline.style,
+      kind: full.timeline.kind,
+      durationMs: framesToMs(projectDurationFrames(full.timeline), full.timeline.fps),
+      // The newest export's cover is what gets posted; else the first clip.
+      thumb: status.newestRenderId ? `/api/renders/${status.newestRenderId}/file?variant=thumb` : first && 'assetId' in first ? `/api/assets/${first.assetId}/file?variant=thumb` : null,
+      status,
+    };
   });
-  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <Page>
       <PageHeader
@@ -34,24 +44,7 @@ export default async function ProjectsPage() {
           <p>{t('projects.empty')}</p>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
-          {rows.map((p) => (
-            <li key={p.id}>
-              <Link href={`/projects/${p.id}`} className="group block">
-                <div className="aspect-[9/16] overflow-hidden rounded-xl border border-line bg-black">
-                  {p.thumbId ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/assets/${p.thumbId}/file?variant=thumb`} alt="" className="size-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                  ) : null}
-                </div>
-                <div className="mt-2 truncate font-medium group-hover:text-primary">{p.name}</div>
-                <div className="text-xs text-muted">
-                  {t(`style.${p.style}`)} · {formatDuration(p.durationMs)} · {t('projects.updated', { when: fmt.format(new Date(p.updatedAt)) })}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ProjectsClient families={groupFamilies(rows)} />
       )}
     </Page>
   );

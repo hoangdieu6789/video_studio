@@ -1,4 +1,4 @@
-import { diagnose } from '@vs/core';
+import { diagnose, readyToPost, type Platform } from '@vs/core';
 import { projectDurationFrames } from '@vs/timeline';
 import { Page, PageHeader } from '@/components/ui';
 import { PublishClient } from '@/components/PublishClient';
@@ -11,12 +11,18 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   const { render: openRender } = await searchParams;
   const { t } = await getT();
   const s = store();
-  const names = new Map(s.projects.list().map((p) => [p.id, p.name]));
-  const renders = s.renders.list().map((r) => ({
+  const projectRows = s.projects.list();
+  const names = new Map(projectRows.map((p) => [p.id, p.name]));
+  const accounts = s.accounts.list();
+  const allPosts = s.posts.list({ limit: 5000 });
+  const withInfo = s.renders.list().map((r) => ({
     ...r,
     projectName: names.get(r.projectId) ?? '—',
     lang: s.projects.get(r.projectId)?.timeline.captions?.lang ?? 'en',
   }));
+  // Newest export per project that still needs posting; older or fully posted ones under "More exports".
+  const targets: Platform[] = accounts.some((a) => a.platform === 'youtube') ? ['tiktok', 'youtube'] : ['tiktok'];
+  const { ready, more } = readyToPost({ renders: withInfo, posts: allPosts, targets, archived: new Set(projectRows.filter((p) => p.archived).map((p) => p.id)) });
   const latest = new Map(s.metrics.latest().map((m) => [m.postId, m.views]));
   const ret = s.retention.all();
   const sales = s.shop.byPost(config.usdVnd);
@@ -30,7 +36,14 @@ export default async function PublishPage({ searchParams }: { searchParams: Prom
   return (
     <Page>
       <PageHeader title={t('pub.title')} subtitle={t('pub.subtitle')} />
-      <PublishClient openRender={openRender} renders={renders} posts={posts} accounts={s.accounts.list()} products={s.shop.products.list().map((x) => ({ id: x.id, name: x.name }))} />
+      <PublishClient
+        openRender={openRender}
+        renders={ready}
+        more={more}
+        posts={posts}
+        accounts={accounts}
+        products={s.shop.products.list().map((x) => ({ id: x.id, name: x.name }))}
+      />
     </Page>
   );
 }

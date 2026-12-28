@@ -76,12 +76,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     posts: s.posts.list({ limit: 1 }).length,
   });
   const access = shopAccess(tiktok?.followers ?? null);
+  const archived = new Set(s.projects.list().filter((p) => p.archived).map((p) => p.id));
   const steps = nextSteps(
     buildNextState({
       now,
       workerOnline: health.worker,
       clips: s.assets.list().filter((a) => a.origin === 'import').length,
-      renders: s.renders.list(),
+      renders: s.renders.list().filter((r) => !archived.has(r.projectId)),
       posts: s.posts.list({ limit: 1000 }),
       projectNames: projects,
       youtubeConnected: Boolean(yt),
