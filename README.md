@@ -40,6 +40,10 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **Retention**: stats sync pulls each YouTube video's average view %, subs gained and retention
+  curve (Analytics API). Type in "viewed vs swiped away" % from Studio (and TikTok numbers). The
+  Publish page shows the curve and a diagnosis (weak hook, viewers leave at N s, weak ending), and
+  Claude gets short lessons from your best and worst videos when it plans new ones.
 - **Originality check**: before posting, the app compares the video with ones already posted (same
   footage + same words) and warns about near copies, which can lose monetization.
 - **Polish**: setup checklist on the dashboard, editor shortcuts (Space, arrows, ⌘Z, ⌘S, ⌘E, `?` for

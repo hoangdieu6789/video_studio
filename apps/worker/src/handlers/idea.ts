@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildIdeaPrompt, ClaudeLoginError, type PromptAsset } from '@vs/core';
+import { buildIdeaPrompt, channelLessons, ClaudeLoginError, type PromptAsset } from '@vs/core';
 import { applyPlan, createProject, IdeaPlanSchema, type PlanAsset, type StyleId } from '@vs/timeline';
 import { extractFrames } from './plan.ts';
 import { makeVoiceover, type VoiceContext } from './voiceover.ts';
@@ -48,7 +48,7 @@ export async function ideaToVideo(ctx: IdeaContext, req: IdeaRequest): Promise<{
 
   let plan;
   try {
-    plan = IdeaPlanSchema.parse(await ctx.claude(buildIdeaPrompt({ ...req, assets: promptAssets, transcripts }), dir));
+    plan = IdeaPlanSchema.parse(await ctx.claude(buildIdeaPrompt({ ...req, assets: promptAssets, transcripts, lessons: channelLessons(ctx.store) }), dir));
   } catch (e) {
     if (e instanceof ClaudeLoginError) throw new Error('Claude Code is not logged in (run `claude auth login`). Idea -> video needs Claude to write the script.');
     throw e;

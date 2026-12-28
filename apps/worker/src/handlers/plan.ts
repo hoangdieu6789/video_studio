@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildPlanPrompt, ClaudeLoginError, thumbArgs, type dataPaths, type PromptAsset, type Store } from '@vs/core';
+import { buildPlanPrompt, channelLessons, ClaudeLoginError, thumbArgs, type dataPaths, type PromptAsset, type Store } from '@vs/core';
 import { applyPlan, localPlans, PlanListSchema, type EditPlan, type PlanAsset } from '@vs/timeline';
 
 export interface PlanContext {
@@ -62,7 +62,7 @@ export async function planVariants(ctx: PlanContext, req: PlanRequest) {
   let planner: 'claude' | 'local' = 'claude';
   let warning: string | null = null;
   try {
-    const out = await ctx.claude(buildPlanPrompt({ brief: req.brief, lang: req.lang, count: req.count, assets: promptAssets, transcripts }), dir);
+    const out = await ctx.claude(buildPlanPrompt({ brief: req.brief, lang: req.lang, count: req.count, assets: promptAssets, transcripts, lessons: channelLessons(ctx.store) }), dir);
     plans = PlanListSchema.parse(out).plans;
   } catch (e) {
     planner = 'local';

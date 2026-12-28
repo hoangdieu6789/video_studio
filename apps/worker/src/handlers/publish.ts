@@ -10,7 +10,11 @@ import {
   tokenRequestBody,
   uploadVideo,
   videoStats,
+  parseRetentionCurve,
+  parseVideoAnalytics,
   type GoogleTokens,
+  type Post,
+  type Retention,
   type Store,
 } from '@vs/core';
 
@@ -87,6 +91,38 @@ export function duePublishJobs(store: Store, at: Date): number {
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** Curves are pulled for videos from the last 28 days (older ones barely change). */
+const CURVE_DAYS = 28;
+
+/** Per-video averages for every published video, plus the retention curve for recent ones. */
+async function syncRetention(ctx: PublishContext, token: string, posts: Post[]) {
+  if (!posts.length) return;
+  const start = day(Math.min(...posts.map((p) => Date.parse(p.publishedAt ?? p.createdAt))));
+  const end = day(ctx.now());
+  const per = parseVideoAnalytics(
+    await analytics(ctx.fetch, token, {
+      startDate: start,
+      endDate: end,
+      metrics: ['views', 'averageViewDuration', 'averageViewPercentage', 'subscribersGained', 'shares'],
+      dimensions: ['video'],
+      filters: `video==${posts.map((p) => p.remoteId).join(',')}`,
+      sort: '-views',
+      maxResults: 200,
+    }),
+  );
+  for (const p of posts) {
+    const v = per[p.remoteId!];
+    const data: Retention = v ? { avgViewPct: v.avgViewPct, avgViewSeconds: v.avgViewSeconds, subsGained: v.subsGained, shares: v.shares } : {};
+    if (Date.parse(p.publishedAt ?? p.createdAt) >= ctx.now() - CURVE_DAYS * 864e5) {
+      const curve = parseRetentionCurve(
+        await analytics(ctx.fetch, token, { startDate: start, endDate: end, metrics: ['audienceWatchRatio'], dimensions: ['elapsedVideoTimeRatio'], filters: `video==${p.remoteId}` }),
+      );
+      if (curve.length) data.curve = curve;
+    }
+    if (Object.keys(data).length) ctx.store.retention.set(p.id, data);
+  }
+}
+
 /** Pull video stats, channel numbers and daily revenue for every connected YouTube channel. */
 export async function syncStats(ctx: PublishContext) {
   const warnings: string[] = [];
@@ -116,6 +152,11 @@ export async function syncStats(ctx: PublishContext) {
         warnings.push(`${acc.handle} views: ${(e as Error).message}`);
       }
       ctx.store.channels.add({ accountId: acc.id, subscribers: ch.subscribers, shortsViews90d, watchHours12m, capturedAt });
+      try {
+        await syncRetention(ctx, token, posts);
+      } catch (e) {
+        warnings.push(`${acc.handle} retention: ${(e as Error).message}`);
+      }
       try {
         const rev = parseDailyRevenue(await analytics(ctx.fetch, token, { startDate: day(ctx.now() - 30 * 864e5), endDate: day(ctx.now()), metrics: ['estimatedRevenue'], dimensions: ['day'] }));
         for (const r of rev) ctx.store.money.setDaily(`youtube:${acc.remoteId}`, r.date, r.usd);
