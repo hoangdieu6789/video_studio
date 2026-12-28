@@ -28,6 +28,7 @@ import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
 import { useWorkTimer } from '@/lib/use-work-timer';
 import { PostSheet } from './PostSheet';
+import { ProductPanel } from './ProductPanel';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
@@ -46,6 +47,8 @@ export function Editor({
   assets,
   renders: initialRenders,
   accounts,
+  products = [],
+  productId = null,
   variantCount,
   parentId,
 }: {
@@ -53,6 +56,9 @@ export function Editor({
   assets: Asset[];
   renders: RenderRow[];
   accounts: Account[];
+  /** TikTok Shop products, and the one this video sells. */
+  products?: { id: string; name: string }[];
+  productId?: string | null;
   variantCount: number;
   parentId: string | null;
 }) {
@@ -370,6 +376,8 @@ export function Editor({
             </h2>
             <HookPanel project={project} change={change} onHook={setHookDraft} />
           </section>
+
+          <ProductPanel project={project} products={products} initialProductId={productId} onChange={change} />
 
           <section aria-labelledby="cap-h">
             <h2 id="cap-h" className="label mb-3">

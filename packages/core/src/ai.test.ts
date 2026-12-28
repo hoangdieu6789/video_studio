@@ -191,3 +191,13 @@ describe('compilation narration', () => {
     expect(CompilationPlanSchema.parse({ ...base, intro: 'Welcome back!', lines: ['First up, the fish.'] }).lines).toEqual(['First up, the fish.']);
   });
 });
+
+describe('hook length in prompts', () => {
+  it('asks for the same max hook length that the hook check uses', async () => {
+    const { HOOK_MAX_WORDS } = await import('@vs/timeline');
+    const idea = buildIdeaPrompt({ idea: 'x', lang: 'vi', seconds: 20, style: 'funny', assets: [], transcripts: {} });
+    expect(idea).toContain(`hook: on-screen text for the first seconds (max ${HOOK_MAX_WORDS} words)`);
+    const plan = buildPlanPrompt({ brief: '', lang: 'vi', count: 3, assets: [], transcripts: {} });
+    expect(plan).toContain(`(max ${HOOK_MAX_WORDS} words)`);
+  });
+});

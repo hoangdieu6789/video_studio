@@ -62,7 +62,7 @@ export interface HookIssue {
 const PENALTY: Record<HookIssueId, number> = { deadStart: 30, noHook: 25, longHook: 10, deadEnd: 15, tooLong: 15, tooShort: 10 };
 const DEAD_START_MS = 700;
 const DEAD_END_MS = 2000;
-const HOOK_MAX_WORDS = 7;
+export const HOOK_MAX_WORDS = 7;
 
 export function applyHookFix(project: Project, fix: HookFix): Project {
   return fix.kind === 'trimStart' ? trimStart(project, fix.ms) : trimEnd(project, fix.ms);

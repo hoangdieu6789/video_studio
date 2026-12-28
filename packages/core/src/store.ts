@@ -41,7 +41,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea' | 'moments' | 'hooks' | 'compile';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea' | 'moments' | 'hooks' | 'compile' | 'sell';
 
 export interface Job {
   id: string;
@@ -126,6 +126,8 @@ const MIGRATIONS = [
   SHOP_MIGRATION,
   // Archived projects are hidden from lists (files and posts are kept).
   `ALTER TABLE projects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
+  // The product a project was made to sell (put on its TikTok posts automatically).
+  `CREATE TABLE project_products (project_id TEXT PRIMARY KEY, product_id TEXT NOT NULL);`,
 ];
 
 export interface NewMoment {

@@ -38,6 +38,12 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const s = store();
   if (!s.projects.get(id)) return Response.json({ error: 'not found' }, { status: 404 });
   if (body?.action === 'keep') return Response.json({ archived: s.projects.keepOnly(id) });
+  if (body?.action === 'product') {
+    const productId = (body as { productId?: string | null }).productId ?? null;
+    if (productId && !s.shop.products.get(productId)) return Response.json({ error: 'product not found' }, { status: 404 });
+    s.shop.setProjectProduct(id, productId);
+    return new Response(null, { status: 204 });
+  }
   if (body?.action === 'archive' || body?.action === 'unarchive') {
     s.projects.setArchived(id, body.action === 'archive');
     return new Response(null, { status: 204 });

@@ -14,6 +14,7 @@ import { cloneVoice } from './handlers/voiceclone.ts';
 import { ideaToVideo } from './handlers/idea.ts';
 import { findMomentsInLibrary, suggestHooks } from './handlers/moments.ts';
 import { makeCompilation } from './handlers/compile.ts';
+import { sellVideo } from './handlers/sell.ts';
 import { KokoroEngine, VieneuSidecar } from './tts.ts';
 import { createRemotionRenderer } from './remotion-renderer.ts';
 import { startLane } from './runner.ts';
@@ -81,6 +82,18 @@ const voiceCtx = {
 };
 
 const handlers = {
+  sell: async (job: { payload: Record<string, unknown> }) =>
+    sellVideo(
+      { store, makeVideo: (req) => ideaToVideo({ ...voiceCtx, claude: (prompt, cwd) => askClaude(prompt, ideaJsonSchema(), cwd, 15) }, req) },
+      {
+        productId: String(job.payload.productId ?? ''),
+        lang: job.payload.lang === 'en' ? 'en' : 'vi',
+        seconds: Math.min(60, Math.max(10, Number(job.payload.seconds ?? 20))),
+        voiceId: String(job.payload.voiceId ?? ''),
+        style: (job.payload.style as never) ?? 'funny',
+        autoExport: job.payload.autoExport !== false,
+      },
+    ),
   compile: async (job: { payload: Record<string, unknown> }) =>
     makeCompilation(
       { ...voiceCtx, claude: (prompt) => askClaude(prompt, compilationJsonSchema(), path.join(paths.ai, 'compile'), 3) },
@@ -180,7 +193,7 @@ const ac = new AbortController();
 startLane(store, 'media', ['ingest'], handlers, { signal: ac.signal });
 startLane(store, 'cpu', ['render'], handlers, { signal: ac.signal });
 startLane(store, 'gpu', ['transcribe', 'voiceover', 'voiceclone'], handlers, { signal: ac.signal });
-startLane(store, 'ai', ['plan', 'chat', 'idea', 'moments', 'hooks', 'compile'], handlers, { signal: ac.signal });
+startLane(store, 'ai', ['plan', 'chat', 'idea', 'moments', 'hooks', 'compile', 'sell'], handlers, { signal: ac.signal });
 startLane(store, 'net', ['publish', 'stats'], handlers, { signal: ac.signal });
 
 // Scheduler: due posts every minute; channel stats every 6 hours (when a channel is connected).
