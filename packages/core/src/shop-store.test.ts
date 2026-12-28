@@ -58,3 +58,17 @@ describe('shop.sales', () => {
     expect(() => store.shop.recordSale({ productId: p.id, units: 1, commissionVnd: 1000, date: '2027-01-10' }, 0)).toThrow(/rate/);
   });
 });
+
+describe('shop.byPost', () => {
+  it('sums units and commission per post (sales without a post are left out) in VND and USD', () => {
+    const p = store.shop.products.create(tunnel);
+    store.shop.recordSale({ productId: p.id, postId: 'post1', units: 3, commissionVnd: 57_240, date: '2027-01-10' }, 26_000);
+    store.shop.recordSale({ productId: p.id, postId: 'post1', units: 1, commissionVnd: 19_080, date: '2027-01-11' }, 26_000);
+    store.shop.recordSale({ productId: p.id, postId: 'post2', units: 2, commissionVnd: 38_160, date: '2027-01-11' }, 26_000);
+    store.shop.recordSale({ productId: p.id, units: 5, commissionVnd: 95_400, date: '2027-01-11' }, 26_000);
+    expect(store.shop.byPost(26_000)).toEqual({
+      post1: { units: 4, commissionVnd: 76_320, usd: 2.94 },
+      post2: { units: 2, commissionVnd: 38_160, usd: 1.47 },
+    });
+  });
+});

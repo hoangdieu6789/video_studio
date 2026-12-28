@@ -19,6 +19,8 @@ export interface HourGroup {
   hours: number;
   views: number;
   viewsPerHour: number;
+  /** Money earned by these posts (shop commission) per hour of work, USD. */
+  earnedPerHour: number;
 }
 
 export interface PerHourInput {
@@ -30,28 +32,39 @@ export interface PerHourInput {
   styleOf: (p: Post) => string;
   /** Profit for the same period (revenue - cost - tax). */
   profit: number;
+  /** Money earned per post id (TikTok Shop commission), USD. */
+  earnedUsd?: Record<string, number>;
 }
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function perHour(i: PerHourInput) {
   const totalSeconds = Object.values(i.workSeconds).reduce((n, s) => n + s, 0);
   const hours = totalSeconds / 3600;
+  const earned = i.earnedUsd ?? {};
   const published = i.posts.filter((p) => p.status === 'published');
   const postsPerProject = new Map<string, number>();
   for (const p of published) postsPerProject.set(p.projectId, (postsPerProject.get(p.projectId) ?? 0) + 1);
 
   // A project's work time is shared equally by its posts (one edit → EN + VI, YouTube + TikTok).
-  const rows = published.map((p) => ({ post: p, hours: (i.workSeconds[p.projectId] ?? 0) / 3600 / postsPerProject.get(p.projectId)!, views: i.views[p.id] ?? 0 }));
+  const rows = published.map((p) => ({
+    post: p,
+    hours: (i.workSeconds[p.projectId] ?? 0) / 3600 / postsPerProject.get(p.projectId)!,
+    views: i.views[p.id] ?? 0,
+    earned: earned[p.id] ?? 0,
+  }));
   const group = (key: (p: Post) => string): HourGroup[] => {
-    const m = new Map<string, { hours: number; views: number }>();
+    const m = new Map<string, { hours: number; views: number; earned: number }>();
     for (const r of rows) {
-      const g = m.get(key(r.post)) ?? { hours: 0, views: 0 };
+      const g = m.get(key(r.post)) ?? { hours: 0, views: 0, earned: 0 };
       g.hours += r.hours;
       g.views += r.views;
+      g.earned += r.earned;
       m.set(key(r.post), g);
     }
     return [...m.entries()]
       .filter(([, g]) => g.hours > 0)
-      .map(([k, g]) => ({ key: k, hours: Math.round(g.hours * 100) / 100, views: g.views, viewsPerHour: Math.round(g.views / g.hours) }))
+      .map(([k, g]) => ({ key: k, hours: round2(g.hours), views: g.views, viewsPerHour: Math.round(g.views / g.hours), earnedPerHour: round2(g.earned / g.hours) }))
       .sort((a, b) => b.viewsPerHour - a.viewsPerHour);
   };
   const views = rows.reduce((n, r) => n + r.views, 0);
@@ -61,6 +74,12 @@ export function perHour(i: PerHourInput) {
 
   const byStyle = group(i.styleOf);
   const enough = hours >= MIN_HOURS;
+  // Videos that sold something, best money per hour of work first.
+  const topEarners = rows
+    .filter((r) => r.earned > 0 && r.hours > 0)
+    .map((r) => ({ postId: r.post.id, earnedUsd: r.earned, hours: round2(r.hours), perHour: round2(r.earned / r.hours) }))
+    .sort((a, b) => b.perHour - a.perHour)
+    .slice(0, 5);
 
   return {
     hours,
@@ -73,6 +92,7 @@ export function perHour(i: PerHourInput) {
     byPlatform: group((p) => p.platform),
     byStyle,
     byLang: group((p) => p.lang),
+    topEarners,
   };
 }
 
