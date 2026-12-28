@@ -190,6 +190,22 @@ export function momentsJsonSchema(): Record<string, unknown> {
   return forClaude(MomentLabelsSchema);
 }
 
+/** Three opening lines (hook text) to choose from. */
+export const HookIdeasSchema = z.object({ hooks: z.array(z.string().trim().min(1).max(60)).length(3) });
+
+export function buildHooksPrompt(input: { title: string; speech: string; style: string; lang: 'vi' | 'en'; current: string; lessons?: string[] }): string {
+  return `You write the on-screen hook text for the first second of a short vertical video (TikTok / YouTube Shorts).
+Video: "${input.title}" (style: ${input.style}).
+${input.speech ? `What is said in it: "${input.speech.slice(0, 1200)}"` : 'There is no speech in it.'}
+${input.current ? `Current hook: "${input.current}". Write better ones.` : 'It has no hook yet.'}
+${lessonBlock(input.lessons)}
+Write 3 different hooks in ${LANG_NAME[input.lang]}: each 7 words or fewer, makes people curious about what happens next, true to the video (no clickbait the video cannot pay off). Use 3 different angles, e.g. a question, a "wait for it" tease, a bold statement. At most one emoji each.`;
+}
+
+export function hooksJsonSchema(): Record<string, unknown> {
+  return forClaude(HookIdeasSchema);
+}
+
 export function planJsonSchema(): Record<string, unknown> {
   return forClaude(PlanListSchema);
 }

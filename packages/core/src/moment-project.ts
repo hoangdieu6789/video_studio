@@ -1,4 +1,4 @@
-import { applyPlan, createProject, type StyleId } from '@vs/timeline';
+import { applyPlan, createProject, withCaptions, type StyleId } from '@vs/timeline';
 import type { Store } from './store.ts';
 
 const STYLE_FOR: Record<string, StyleId> = { funny: 'funny', reaction: 'funny', action: 'dramatic', wholesome: 'story', moment: 'clean' };
@@ -17,7 +17,9 @@ export function projectFromMoment(store: Store, momentId: string) {
       { [asset.id]: { kind: 'video', durationMs: asset.durationMs } },
     );
     if (!r.ok) throw new Error(r.error);
-    return r.project;
+    // Captions from the clip's transcript, if it has one.
+    const tr = store.transcripts.get(asset.id);
+    return tr?.words.length ? withCaptions(r.project, { [asset.id]: tr.words }, tr.lang === 'en' ? 'en' : 'vi') : r.project;
   });
   store.moments.markUsed(m.id, row.id);
   return row;

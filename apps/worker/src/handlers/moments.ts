@@ -4,6 +4,9 @@ import {
   AUDIO_RATE,
   audioRawArgs,
   buildMomentsPrompt,
+  buildHooksPrompt,
+  channelLessons,
+  HookIdeasSchema,
   findMoments,
   localLabel,
   MomentLabelsSchema,
@@ -17,6 +20,7 @@ import {
   type NewMoment,
   type Store,
 } from '@vs/core';
+import { getHook } from '@vs/timeline';
 
 export interface MomentsContext {
   store: Store;
@@ -122,4 +126,20 @@ export async function findMomentsInLibrary(ctx: MomentsContext, req: MomentsRequ
   });
   for (const [assetId, items] of byAsset) ctx.store.moments.replaceForAsset(assetId, items);
   return { clips: pool.length, moments: found.length, labelledBy, warning };
+}
+
+/** Three hook texts from Claude for a project (the user picks one in the editor). */
+export async function suggestHooks(ctx: { store: Store; claude: (prompt: string) => Promise<unknown> }, req: { projectId: string }) {
+  const row = ctx.store.projects.get(req.projectId);
+  if (!row) throw new Error('project not found');
+  const t = row.timeline;
+  const prompt = buildHooksPrompt({
+    title: t.name,
+    speech: (t.captions?.words ?? []).map((w) => w.text).join(' '),
+    style: t.style,
+    lang: t.captions?.lang ?? 'en',
+    current: getHook(t),
+    lessons: channelLessons(ctx.store),
+  });
+  return HookIdeasSchema.parse(await ctx.claude(prompt));
 }

@@ -34,6 +34,7 @@ import { VoicePanel } from './VoicePanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { shortcutFor } from '@/lib/shortcuts';
 import { MusicPanel } from './MusicPanel';
+import { HookPanel } from './HookPanel';
 import { VariantsDialog } from './VariantsDialog';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -343,6 +344,13 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
                 {t('editor.hook.add')}
               </button>
             </form>
+          </section>
+
+          <section aria-labelledby="hookcheck-h">
+            <h2 id="hookcheck-h" className="label mb-3">
+              {t('hookcheck.title')}
+            </h2>
+            <HookPanel project={project} change={change} onHook={setHookDraft} />
           </section>
 
           <section aria-labelledby="cap-h">

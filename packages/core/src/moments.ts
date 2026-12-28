@@ -83,7 +83,8 @@ function robustZ(xs: number[], floor: number): number[] {
   return xs.map((x) => (x - med) / scale);
 }
 
-const MIN_MS = 3000;
+/** Shorts under ~5 s rarely work, so moments are at least 5 s (or the whole clip if shorter). */
+const MIN_MS = 5000;
 const MAX_MS = 12_000;
 const LEAD_MS = 1500;
 const PICK = 1.5;

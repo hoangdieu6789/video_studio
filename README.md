@@ -40,8 +40,12 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **Hook check** (editor): a score out of 100 and simple rules for the first second: no talking at
+  the start, no hook text or a long one (over 7 words), a silent tail, under 5 s or over 60 s.
+  One-click fixes cut the silent start or end (captions stay in sync). "Suggest 3 hooks" asks
+  Claude for three short hook lines, using what worked on your channel.
 - **Moments**: "Find moments" scans your clips for laughs, meows, exclamations and fast action
-  (loudness + motion + whisper words), then Claude names and scores the best 3-12 s moments.
+  (loudness + motion + whisper words), then Claude names and scores the best 5-12 s moments.
   One click makes a trimmed project. Shows how many unused moments are left (warns under 14).
 - **Retention**: stats sync pulls each YouTube video's average view %, subs gained and retention
   curve (Analytics API). Type in "viewed vs swiped away" % from Studio (and TikTok numbers). The

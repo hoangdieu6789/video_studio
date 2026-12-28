@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { ClaudeLoginError, dataPaths, MOTION_H, MOTION_W, openStore, type Store } from '@vs/core';
 import { projectFromMoment } from '@vs/core';
-import { findMomentsInLibrary } from './handlers/moments.ts';
+import { findMomentsInLibrary, suggestHooks } from './handlers/moments.ts';
+import { createProject, setHook } from '@vs/timeline';
 
 let dir: string;
 let store: Store;
@@ -99,5 +100,32 @@ describe('projectFromMoment', () => {
     expect(item).toMatchObject({ assetId: m.assetId, durationFrames: Math.round(((m.endMs - m.startMs) / 1000) * 30) });
     expect(row.timeline.style).toBe('funny');
     expect(store.moments.get(m.id)?.projectId).toBe(p.id);
+  });
+
+  it('adds captions from the clip transcript, moved to the moment', async () => {
+    const a = clip();
+    store.transcripts.save({ assetId: a.id, lang: 'vi', model: 'x', words: [{ text: 'trước', startMs: 2000, endMs: 2300 }, { text: 'Nhìn', startMs: 8200, endMs: 8500 }, { text: 'kìa!', startMs: 8500, endMs: 8900 }] });
+    await findMomentsInLibrary({ store, paths, ffmpeg: fakeFfmpeg([]), claude: async () => ({ moments: [{ index: 0, label: 'funny', title: 'Cat jump', hookScore: 7 }] }) }, { assetIds: [], rescan: false, lang: 'vi' });
+    const m = store.moments.list()[0]!;
+    const captions = store.projects.get(projectFromMoment(store, m.id).id)!.timeline.captions!;
+    expect(captions.lang).toBe('vi');
+    expect(captions.words.map((w) => w.text)).toEqual(['Nhìn', 'kìa!']);
+    expect(captions.words[0]!.startMs).toBe(8200 - m.startMs);
+  });
+});
+
+describe('suggestHooks', () => {
+  it('asks Claude for 3 hooks from the project title, speech and current hook', async () => {
+    const row = store.projects.create('Cat steals fish', (id) => {
+      const p = createProject({ id, name: 'Cat steals fish', assets: [{ id: 'v', kind: 'video', durationMs: 5000 }] });
+      p.captions = { lang: 'vi', styleId: 'pop', maxWordsPerPage: 3, y: 70, words: [{ text: 'Nhìn', startMs: 0, endMs: 300 }, { text: 'kìa!', startMs: 300, endMs: 600 }] };
+      return setHook(p, 'Xem nè');
+    });
+    let prompt = '';
+    const r = await suggestHooks({ store, claude: async (p) => ((prompt = p), { hooks: ['Ai lấy cá? 🐟', 'Chờ chút...', 'Mèo trộm chuyên nghiệp'] }) }, { projectId: row.id });
+    expect(r.hooks).toHaveLength(3);
+    expect(prompt).toContain('Nhìn kìa!');
+    expect(prompt).toContain('"Xem nè"');
+    expect(prompt).toMatch(/Vietnamese/);
   });
 });
