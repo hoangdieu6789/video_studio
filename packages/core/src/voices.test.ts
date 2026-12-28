@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VOICES, voicesFor, findVoice, voiceJoinArgs, vieneuRequest, parseVieneuReply, customVoice, cloneRefArgs, CLONE_PROMPTS } from './voices.ts';
+import { motionRawArgs } from './moments.ts';
 
 describe('voice catalog', () => {
   it('has Vietnamese (VieNeu) and English (Kokoro + VieNeu) voices with unique ids', () => {
@@ -69,7 +70,7 @@ describe('custom voices', () => {
 describe('ffmpeg filters', () => {
   // Remotion's bundled ffmpeg (used when the Mac has no ffmpeg) has only some filters:
   // no highpass, no silenceremove, no fps.
-  const REMOTION_FILTERS = new Set(['aformat', 'amix', 'anull', 'apad', 'aresample', 'atempo', 'loudnorm', 'volume', 'concat']);
+  const REMOTION_FILTERS = new Set(['aformat', 'amix', 'anull', 'apad', 'aresample', 'atempo', 'loudnorm', 'volume', 'concat', 'scale', 'format']);
   const used = (args: string[], flag: string) =>
     args[args.indexOf(flag) + 1]!
       .split(/[;,]/)
@@ -78,5 +79,8 @@ describe('ffmpeg filters', () => {
   it('voice-over and clone filters all exist in Remotion ffmpeg', () => {
     for (const f of used(voiceJoinArgs(['/a.wav', '/b.wav'], '/o.wav', { speed: 1.2, gapMs: 100 }), '-filter_complex')) expect(REMOTION_FILTERS).toContain(f);
     for (const f of used(cloneRefArgs('/in.webm', '/o.wav'), '-af')) expect(REMOTION_FILTERS).toContain(f);
+  });
+  it('moment finder filters exist in Remotion ffmpeg', () => {
+    for (const f of used(motionRawArgs('/in.mov', '/o.gray'), '-vf')) expect(REMOTION_FILTERS).toContain(f);
   });
 });

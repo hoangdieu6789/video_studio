@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIdeaPrompt, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { buildIdeaPrompt, buildMomentsPrompt, momentsJsonSchema, MomentLabelsSchema, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
 import { createProject } from '@vs/timeline';
 
 const assets = [
@@ -112,5 +112,30 @@ describe('lessons in prompts', () => {
   });
   it('says nothing about lessons when there are none', () => {
     expect(buildPlanPrompt({ brief: 'x', lang: 'en', count: 2, assets, transcripts })).not.toMatch(/past videos/);
+  });
+});
+
+describe('buildMomentsPrompt', () => {
+  const p = buildMomentsPrompt({
+    lang: 'en',
+    moments: [
+      { index: 0, clipName: 'IMG_1.MOV', startMs: 9000, endMs: 15000, reasons: ['loud', 'motion'], frames: ['moments/m0-a.jpg', 'moments/m0-b.jpg'], speech: 'trời ơi!' },
+      { index: 1, clipName: 'IMG_2.MOV', startMs: 0, endMs: 4000, reasons: ['laugh'], frames: ['moments/m1-a.jpg'], speech: '' },
+    ],
+  });
+  it('asks Claude to look at each moment and label it', () => {
+    expect(p).toContain('moments/m0-a.jpg');
+    expect(p).toContain('9.0-15.0 s');
+    expect(p).toContain('"trời ơi!"');
+    expect(p).toMatch(/funny, wholesome, action, reaction, moment/);
+    expect(p).toMatch(/hookScore/);
+    expect(p).toMatch(/English/);
+  });
+  it('has a draft-07 schema with label per moment', () => {
+    const s = JSON.stringify(momentsJsonSchema());
+    expect(s).toContain('"hookScore"');
+    expect(s).toContain('"funny"');
+    expect(MomentLabelsSchema.safeParse({ moments: [{ index: 0, label: 'funny', title: 'Cat jumps', hookScore: 8 }] }).success).toBe(true);
+    expect(MomentLabelsSchema.safeParse({ moments: [{ index: 0, label: 'sad', title: 'x', hookScore: 8 }] }).success).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea' | 'moments';
 
 export interface Job {
   id: string;
@@ -112,7 +112,32 @@ const MIGRATIONS = [
   `CREATE TABLE audience (platform TEXT NOT NULL, day TEXT NOT NULL, followers INTEGER NOT NULL, PRIMARY KEY (platform, day));`,
   // Per-video retention: YouTube Analytics numbers + "viewed vs swiped away" % typed in from Studio.
   `CREATE TABLE retention (post_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);`,
+  // Moment finder: best short parts of each clip; moment_scans remembers scanned clips (even with none found).
+  `CREATE TABLE moments (
+     id TEXT PRIMARY KEY, asset_id TEXT NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL, score REAL NOT NULL,
+     reasons TEXT NOT NULL, label TEXT NOT NULL, title TEXT NOT NULL, hook_score REAL NOT NULL, thumb_path TEXT,
+     project_id TEXT, created_at TEXT NOT NULL);
+   CREATE INDEX moments_asset ON moments(asset_id);
+   CREATE TABLE moment_scans (asset_id TEXT PRIMARY KEY, scanned_at TEXT NOT NULL);`,
 ];
+
+export interface NewMoment {
+  startMs: number;
+  endMs: number;
+  score: number;
+  reasons: string[];
+  label: string;
+  title: string;
+  hookScore: number;
+  thumbPath: string | null;
+}
+
+export interface MomentRow extends NewMoment {
+  id: string;
+  assetId: string;
+  projectId: string | null;
+  createdAt: string;
+}
 
 export interface Retention {
   avgViewPct?: number;
@@ -484,7 +509,48 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, retention, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  const toMoment = (r: Row): MomentRow => ({
+    id: r.id as string,
+    assetId: r.asset_id as string,
+    startMs: r.start_ms as number,
+    endMs: r.end_ms as number,
+    score: r.score as number,
+    reasons: JSON.parse(r.reasons as string) as string[],
+    label: r.label as string,
+    title: r.title as string,
+    hookScore: r.hook_score as number,
+    thumbPath: (r.thumb_path as string) ?? null,
+    projectId: (r.project_id as string) ?? null,
+    createdAt: r.created_at as string,
+  });
+  const moments = {
+    /** New scan of a clip: drop its unused moments, keep ones already made into projects. */
+    replaceForAsset(assetId: string, items: NewMoment[]): void {
+      db.prepare('DELETE FROM moments WHERE asset_id = ? AND project_id IS NULL').run(assetId);
+      const ins = db.prepare(
+        'INSERT INTO moments (id, asset_id, start_ms, end_ms, score, reasons, label, title, hook_score, thumb_path, project_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)',
+      );
+      for (const m of items) ins.run(randomUUID(), assetId, m.startMs, m.endMs, m.score, JSON.stringify(m.reasons), m.label, m.title, m.hookScore, m.thumbPath, now());
+      db.prepare('INSERT INTO moment_scans (asset_id, scanned_at) VALUES (?, ?) ON CONFLICT(asset_id) DO UPDATE SET scanned_at = excluded.scanned_at').run(assetId, now());
+    },
+    /** Best first: Claude's hook score and the detector score together. */
+    list(opts: { unused?: boolean } = {}): MomentRow[] {
+      const where = opts.unused ? 'WHERE project_id IS NULL' : '';
+      return (db.prepare(`SELECT * FROM moments ${where} ORDER BY (hook_score * 10 + score) DESC, created_at`).all() as Row[]).map(toMoment);
+    },
+    get(id: string): MomentRow | null {
+      const r = db.prepare('SELECT * FROM moments WHERE id = ?').get(id) as Row | undefined;
+      return r ? toMoment(r) : null;
+    },
+    markUsed(id: string, projectId: string): void {
+      db.prepare('UPDATE moments SET project_id = ? WHERE id = ?').run(projectId, id);
+    },
+    scannedAssets(): Set<string> {
+      return new Set((db.prepare('SELECT asset_id FROM moment_scans').all() as Row[]).map((r) => r.asset_id as string));
+    },
+  };
+
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, retention, moments, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
