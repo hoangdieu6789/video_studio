@@ -45,7 +45,8 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an
   ad disclosure and #tiktokshop), and type in units sold: commission is added to revenue (VND →
   USD with `VS_USD_VND`, default 26,000). TikTok has no API for this, so you add the product in the
-  TikTok app when posting and turn on "Commercial content".
+  TikTok app when posting and turn on "Commercial content". Record units per video in Publish to
+  see which videos sell (dashboard: money per hour of work by group, top-selling videos).
 - **Per hour of work** (dashboard): the editor counts active editing time (page visible and a
   click, key or scroll in the last 2 minutes; 30 s ticks). The card shows editing hours, profit per
   hour and views per hour for the period, and views per hour by style, platform and language (a
