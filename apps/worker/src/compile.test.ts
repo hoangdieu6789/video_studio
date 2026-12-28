@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ClaudeLoginError, openStore, type Store } from '@vs/core';
+import { ClaudeLoginError, dataPaths, openStore, type Store } from '@vs/core';
 import { createProject, projectDurationFrames, setHook } from '@vs/timeline';
 import { makeCompilation } from './handlers/compile.ts';
 
@@ -58,5 +58,35 @@ describe('makeCompilation', () => {
   it('needs at least 2 videos', async () => {
     const a = short('Fish', 20);
     await expect(makeCompilation({ store, claude: async () => ({}) }, { projectIds: [a.id], lang: 'en' })).rejects.toThrow(/2/);
+  });
+
+  it('adds narration in the chosen voice: intro + first line at the start, one line per chapter', async () => {
+    const a = short('Fish', 20);
+    const b = short('Nap', 30);
+    const spoken: string[] = [];
+    const paths = dataPaths(dir);
+    const voice = {
+      paths,
+      ffmpeg: async (args: string[]) => fs.writeFileSync(args.at(-1)!, 'wav'),
+      durationMs: async () => 3000,
+      transcribe: async () => [{ text: 'hi', startMs: 0, endMs: 300 }],
+      engines: {
+        kokoro: async (text: string, _v: unknown, out: string) => {
+          spoken.push(text);
+          fs.mkdirSync(path.dirname(out), { recursive: true });
+          fs.writeFileSync(out, 'wav');
+        },
+        vieneu: async () => {},
+      },
+    };
+    const r = await makeCompilation(
+      { store, ...voice, claude: async () => ({ title: 'Best of', hook: 'Wait', order: [0, 1], chapters: ['Fish', 'Nap'], intro: 'Hi, I am David.', lines: ['First, the fish.', 'Then he naps.'] }) },
+      { projectIds: [a.id, b.id], lang: 'en', voiceId: 'kokoro:af_heart' },
+    );
+    expect(spoken).toEqual(['Hi, I am David. First, the fish.', 'Then he naps.']);
+    const t = store.projects.get(r.projectId)!.timeline;
+    expect(t.tracks.find((x) => x.id === 'narration')!.items.map((i) => i.startFrame)).toEqual([0, 600]);
+    expect(t.disclosure.aiVoice).toBe(true);
+    expect(r.narrated).toBe(2);
   });
 });

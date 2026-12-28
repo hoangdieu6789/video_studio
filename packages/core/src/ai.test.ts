@@ -172,3 +172,22 @@ describe('buildCompilationPrompt', () => {
     expect(JSON.stringify(compilationJsonSchema())).toContain('"order"');
   });
 });
+
+describe('compilation narration', () => {
+  it('asks for an intro and one line per chapter only when narration is on', () => {
+    const videos = [{ index: 0, title: 'A', seconds: 20, speech: '' }];
+    expect(buildCompilationPrompt({ lang: 'en', videos, narrate: true })).toMatch(/intro[\s\S]*lines/);
+    expect(buildCompilationPrompt({ lang: 'en', videos })).not.toMatch(/intro:/);
+  });
+  it('says which videos already have a voice-over and asks lines to fit their chapter', () => {
+    const p = buildCompilationPrompt({ lang: 'en', narrate: true, videos: [{ index: 0, title: 'A', seconds: 4, speech: '', voiced: true }, { index: 1, title: 'B', seconds: 20, speech: '' }] });
+    expect(p).toContain('0. "A" (4 s, has its own voice-over)');
+    expect(p).toMatch(/empty string/);
+    expect(p).toMatch(/2\.5 words per second/);
+  });
+  it('accepts plans with or without narration', () => {
+    const base = { title: 'x', hook: '', order: [0], chapters: ['A'] };
+    expect(CompilationPlanSchema.parse(base)).toMatchObject({ intro: '', lines: [] });
+    expect(CompilationPlanSchema.parse({ ...base, intro: 'Welcome back!', lines: ['First up, the fish.'] }).lines).toEqual(['First up, the fish.']);
+  });
+});
