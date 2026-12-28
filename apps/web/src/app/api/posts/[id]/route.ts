@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachProduct } from '@vs/core';
 import { store } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,8 @@ const Patch = z.discriminatedUnion('action', [
   z.object({ action: z.literal('retry') }),
   // Numbers typed in from YouTube Studio / TikTok Studio (not in the API).
   z.object({ action: z.literal('retention'), swipePct: z.number().min(0).max(100).optional(), avgViewPct: z.number().min(0).max(1000).optional() }),
+  // TikTok Shop product on a TikTok post (null removes it).
+  z.object({ action: z.literal('product'), productId: z.string().nullable() }),
 ]);
 
 /** markPosted: you uploaded it by hand (TikTok). retry: queue a failed post again. retention: hand-typed numbers. */
@@ -19,6 +22,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!body.success) return Response.json({ error: 'bad body' }, { status: 400 });
   const s = store();
   if (!s.posts.get(id)) return Response.json({ error: 'not found' }, { status: 404 });
+  if (body.data.action === 'product') {
+    const r = attachProduct(s, id, body.data.productId, Date.now());
+    return r.ok ? Response.json(s.posts.get(id)) : Response.json({ error: r.reason }, { status: 409 });
+  }
   if (body.data.action === 'retention') {
     const { swipePct, avgViewPct } = body.data;
     s.retention.set(id, { ...(swipePct !== undefined ? { swipePct } : {}), ...(avgViewPct !== undefined ? { avgViewPct } : {}) });
