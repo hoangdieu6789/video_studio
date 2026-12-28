@@ -23,6 +23,8 @@ export interface Config {
   /** Address you open in the browser; used for the OAuth redirect. */
   publicUrl: string;
   defaultLocale: 'en' | 'vi';
+  /** VND per USD, to turn TikTok Shop commission into the USD money totals. */
+  usdVnd: number;
 }
 
 const expandHome = (p: string) => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
@@ -63,6 +65,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     googleClientSecret: env.GOOGLE_CLIENT_SECRET || null,
     publicUrl: (env.VS_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
     defaultLocale: env.VS_LOCALE === 'vi' ? 'vi' : 'en',
+    usdVnd: int(env, 'VS_USD_VND', 26_000),
   };
 }
 

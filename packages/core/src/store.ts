@@ -6,6 +6,7 @@ import { parseProject, type Project } from '@vs/timeline';
 import type { MediaKind } from './media.ts';
 import type { CaptionWord } from '@vs/timeline';
 import { PUBLISHING_MIGRATION, publishingRepos } from './publishing.ts';
+import { SHOP_MIGRATION, shopRepo } from './shop-store.ts';
 
 export type AssetStatus = 'importing' | 'ready' | 'failed';
 
@@ -121,6 +122,8 @@ const MIGRATIONS = [
    CREATE TABLE moment_scans (asset_id TEXT PRIMARY KEY, scanned_at TEXT NOT NULL);`,
   // Active editing seconds per project per day (for money per hour of work).
   `CREATE TABLE work_time (project_id TEXT NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (project_id, day));`,
+  // TikTok Shop: products, product per post, commission entries.
+  SHOP_MIGRATION,
 ];
 
 export interface NewMoment {
@@ -569,7 +572,9 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, workTime, retention, moments, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  const publishing = publishingRepos(db, nextSeq);
+  const shop = shopRepo(db, publishing.money);
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, workTime, retention, moments, shop, ...publishing, close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
