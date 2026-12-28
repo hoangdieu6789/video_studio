@@ -40,6 +40,10 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **Per hour of work** (dashboard): the editor counts active editing time (page visible and a
+  click, key or scroll in the last 2 minutes; 30 s ticks). The card shows editing hours, profit per
+  hour and views per hour for the period, and views per hour by style, platform and language (a
+  project's time is shared by its posts). Rates appear after 30 minutes of work.
 - **Long video (compilation)**: pick finished shorts in order; Claude orders them and writes chapter
   titles, a title and a hook. The app joins them into one long video (captions, voice-overs and
   music move with each part, a chapter card at each start). Post text gets YouTube chapters

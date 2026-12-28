@@ -26,6 +26,7 @@ import {
 import { Main, type RenderProps } from '@vs/remotion';
 import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
+import { useWorkTimer } from '@/lib/use-work-timer';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
@@ -41,6 +42,7 @@ type SaveState = 'saved' | 'saving' | 'error';
 
 export function Editor({ initial, assets, renders: initialRenders, variantCount, parentId }: { initial: Project; assets: Asset[]; renders: RenderRow[]; variantCount: number; parentId: string | null }) {
   const t = useT();
+  useWorkTimer(initial.id);
   const [history, setHistory] = useState(() => createHistory(initial));
   const project = history.present;
   const [save, setSave] = useState<SaveState>('saved');

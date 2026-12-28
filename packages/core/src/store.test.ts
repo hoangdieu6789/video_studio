@@ -179,6 +179,22 @@ describe('audience (hand-entered follower counts)', () => {
   });
 });
 
+describe('workTime (active editing seconds)', () => {
+  it('adds seconds per project per day and sums them since a day', () => {
+    store.workTime.add('p1', 30, '2027-01-01');
+    store.workTime.add('p1', 30, '2027-01-01');
+    store.workTime.add('p1', 60, '2027-01-05');
+    store.workTime.add('p2', 90, '2027-01-05');
+    expect(store.workTime.byProject()).toEqual({ p1: 120, p2: 90 });
+    expect(store.workTime.byProject('2027-01-03')).toEqual({ p1: 60, p2: 90 });
+  });
+  it('ignores bad values (a tick is at most 5 minutes)', () => {
+    store.workTime.add('p1', -5, '2027-01-01');
+    store.workTime.add('p1', 10_000, '2027-01-01');
+    expect(store.workTime.byProject()).toEqual({});
+  });
+});
+
 describe('moments', () => {
   it('replaces the moments of a clip on rescan, lists best first, and marks used ones', () => {
     store.moments.replaceForAsset('a1', [
