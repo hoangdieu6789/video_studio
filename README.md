@@ -44,6 +44,8 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   button (start the worker, post the newest finished video, add a product, add numbers, update
   followers, make a video from a moment, film more). "Start the engine" starts the worker from the
   app, no Terminal needed (logs in `<data>/logs/worker.log`).
+- **Post it** (editor, on each export): one sheet for several platforms. TikTok and YouTube are
+  ticked by default; one post per platform with the same text (#Shorts added only on YouTube Shorts).
 - **TikTok Shop**: keep TikTok Shop products (link, price, commission %), see your cart access
   (links only under 200 followers, up to 7 shoppable videos a week at 200-999, full affiliate from
   1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an

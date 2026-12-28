@@ -7,7 +7,8 @@ import { config, getT, store } from '@/lib/server';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Publish' };
 
-export default async function PublishPage() {
+export default async function PublishPage({ searchParams }: { searchParams: Promise<{ render?: string }> }) {
+  const { render: openRender } = await searchParams;
   const { t } = await getT();
   const s = store();
   const names = new Map(s.projects.list().map((p) => [p.id, p.name]));
@@ -29,7 +30,7 @@ export default async function PublishPage() {
   return (
     <Page>
       <PageHeader title={t('pub.title')} subtitle={t('pub.subtitle')} />
-      <PublishClient renders={renders} posts={posts} accounts={s.accounts.list()} products={s.shop.products.list().map((x) => ({ id: x.id, name: x.name }))} />
+      <PublishClient openRender={openRender} renders={renders} posts={posts} accounts={s.accounts.list()} products={s.shop.products.list().map((x) => ({ id: x.id, name: x.name }))} />
     </Page>
   );
 }
