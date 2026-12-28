@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHooksPrompt, hooksJsonSchema, HookIdeasSchema, buildIdeaPrompt, buildMomentsPrompt, momentsJsonSchema, MomentLabelsSchema, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { buildCompilationPrompt, compilationJsonSchema, CompilationPlanSchema, buildHooksPrompt, hooksJsonSchema, HookIdeasSchema, buildIdeaPrompt, buildMomentsPrompt, momentsJsonSchema, MomentLabelsSchema, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
 import { createProject } from '@vs/timeline';
 
 const assets = [
@@ -155,5 +155,20 @@ describe('buildHooksPrompt', () => {
     expect(HookIdeasSchema.safeParse({ hooks: ['a', 'b', 'c'] }).success).toBe(true);
     expect(HookIdeasSchema.safeParse({ hooks: ['a', 'b'] }).success).toBe(false);
     expect(JSON.stringify(hooksJsonSchema())).toContain('"hooks"');
+  });
+});
+
+describe('buildCompilationPrompt', () => {
+  const p = buildCompilationPrompt({ lang: 'en', videos: [{ index: 0, title: 'Cat steals fish', seconds: 20, speech: 'Look at him' }, { index: 1, title: 'Dad naps', seconds: 35, speech: '' }] });
+  it('lists the videos and asks for order, chapter titles, a title and a hook', () => {
+    expect(p).toContain('0. "Cat steals fish" (20 s)');
+    expect(p).toContain('Look at him');
+    expect(p).toMatch(/order/);
+    expect(p).toMatch(/chapter/i);
+    expect(p).toMatch(/English/);
+  });
+  it('has a schema for the plan', () => {
+    expect(CompilationPlanSchema.safeParse({ title: 'Best of', hook: 'Wait', order: [1, 0], chapters: ['A', 'B'] }).success).toBe(true);
+    expect(JSON.stringify(compilationJsonSchema())).toContain('"order"');
   });
 });

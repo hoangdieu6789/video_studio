@@ -11,7 +11,7 @@ import {
   parseContentTypeViews,
   YOUTUBE_SCOPES,
 } from './youtube.ts';
-import { suggestPostText } from './post-text.ts';
+import { suggestPostText, videoUrl } from './post-text.ts';
 import { createProject, setHook } from '@vs/timeline';
 
 describe('OAuth', () => {
@@ -120,5 +120,28 @@ describe('suggestPostText music credit', () => {
     const p = setMusic(createProject({ id: 'p', name: 'Dad', assets: [{ id: 'v', kind: 'video', durationMs: 5000 }] }), { assetId: 'm', durationMs: 5000, volume: 0.2, duck: true, credit: 'Sunny by Kevin MacLeod (CC BY 4.0)' });
     expect(suggestPostText(p, 'youtube', 'en').description).toContain('Music: Sunny by Kevin MacLeod (CC BY 4.0)');
     expect(suggestPostText(p, 'tiktok', 'vi').description).toContain('Nhạc: Sunny by Kevin MacLeod (CC BY 4.0)');
+  });
+});
+
+describe('suggestPostText for compilations', () => {
+  it('uses the compilation name, adds chapters and no #Shorts', async () => {
+    const { buildCompilation } = await import('@vs/timeline');
+    const src = (id: string) => {
+      const p = createProject({ id, name: `Clip ${id}`, assets: [{ id: `a${id}`, kind: 'video', durationMs: 30_000 }] });
+      p.tracks.find((t) => t.kind === 'video')!.items[0]!.durationFrames = 900;
+      return p;
+    };
+    const comp = buildCompilation({ id: 'c', name: 'Best of the cat', sources: [src('1'), src('2'), src('3')], chapterTitles: ['One', 'Two', 'Three'], hook: 'Cat moments' });
+    const t = suggestPostText(comp, 'youtube', 'en');
+    expect(t.title).toBe('Best of the cat');
+    expect(t.description).toContain('0:00 One\n0:30 Two\n1:00 Three');
+    expect(t.hashtags).not.toContain('#Shorts');
+  });
+});
+
+describe('videoUrl', () => {
+  it('links Shorts and long videos the right way', () => {
+    expect(videoUrl('abc', 'short')).toBe('https://youtube.com/shorts/abc');
+    expect(videoUrl('abc', 'compilation')).toBe('https://www.youtube.com/watch?v=abc');
   });
 });

@@ -206,6 +206,33 @@ export function hooksJsonSchema(): Record<string, unknown> {
   return forClaude(HookIdeasSchema);
 }
 
+/** Order and chapter titles for a compilation (indices refer to the listed videos). */
+export const CompilationPlanSchema = z.object({
+  title: z.string().trim().min(1).max(100),
+  hook: z.string().trim().max(60).default(''),
+  order: z.array(z.number().int().min(0)).min(1),
+  /** Chapter title per position in `order`. */
+  chapters: z.array(z.string().trim().min(1).max(80)),
+});
+
+export function buildCompilationPrompt(input: { lang: 'vi' | 'en'; videos: { index: number; title: string; seconds: number; speech: string }[] }): string {
+  const list = input.videos.map((v) => `${v.index}. "${v.title}" (${Math.round(v.seconds)} s)${v.speech ? ` — says: "${v.speech.slice(0, 200)}"` : ''}`).join('\n');
+  return `You plan a long YouTube video (a compilation) made from a creator's own short videos of family and pets.
+
+Videos:
+${list}
+
+Return:
+- order: the video indices in the best watching order (start with a strong one, build up, end on the best or funniest). Use every video once.
+- chapters: one short chapter title per position in order (max 6 words each), in ${LANG_NAME[input.lang]}, saying what happens (they become YouTube chapters).
+- title: a YouTube title for the whole video in ${LANG_NAME[input.lang]} (max 70 characters, honest, curious).
+- hook: on-screen text for the first seconds (max 7 words), in ${LANG_NAME[input.lang]}.`;
+}
+
+export function compilationJsonSchema(): Record<string, unknown> {
+  return forClaude(CompilationPlanSchema);
+}
+
 export function planJsonSchema(): Record<string, unknown> {
   return forClaude(PlanListSchema);
 }
