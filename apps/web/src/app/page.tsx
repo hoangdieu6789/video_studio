@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, Sparkles, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
-import { goalProgress, moneyMilestones, summarize } from '@vs/core';
+import { goalProgress, moneyMilestones, perHour, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
 import { MoneyMilestones } from '@/components/MoneyMilestones';
+import { PerHourCard } from '@/components/PerHourCard';
 import { StatusPanel } from '@/components/StatusPanel';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { setupSteps } from '@/lib/setup';
@@ -13,6 +14,7 @@ import { formatCompact, formatDuration } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 
 const PERIODS = [7, 28, 90] as const;
+const PLATFORM_NAME: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
 const usd = (n: number, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n);
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 /** Request time (server component, rendered per request). */
@@ -72,6 +74,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     posts: s.posts.list({ limit: 1 }).length,
   });
   const k = summary.kpis;
+  // Work time and posts of the same period; profit is the period's profit after tax.
+  const since = now - periodDays * 864e5;
+  const work = perHour({
+    posts: s.posts.list({ limit: 1000 }).filter((p) => p.publishedAt && Date.parse(p.publishedAt) >= since),
+    views: Object.fromEntries(s.metrics.latest().map((m) => [m.postId, m.views])),
+    workSeconds: s.workTime.byProject(isoDay(since)),
+    styleOf: (p) => styles.get(p.renderId) ?? 'clean',
+    profit: k.profit,
+  });
+  const labelFor = (kind: 'style' | 'lang' | 'platform', key: string) =>
+    kind === 'style' ? t(`style.${key}` as never) : kind === 'lang' ? (key === 'vi' ? 'Tiếng Việt' : 'English') : (PLATFORM_NAME[key] ?? key);
   const kpis = [
     { key: 'dash.views', icon: Eye, value: formatCompact(k.views, locale) },
     { key: 'dash.followers', icon: UserPlus, value: formatCompact(k.newFollowers, locale) },
@@ -83,7 +96,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const groups = [
     { title: t('dash.compare.style'), rows: summary.byStyle.map((g) => ({ ...g, label: t(`style.${g.key}` as never) })) },
     { title: t('dash.compare.lang'), rows: summary.byLang.map((g) => ({ ...g, label: g.key === 'vi' ? 'Tiếng Việt' : 'English' })) },
-    { title: t('dash.compare.platform'), rows: summary.byPlatform.map((g) => ({ ...g, label: g.key[0]!.toUpperCase() + g.key.slice(1) })) },
+    { title: t('dash.compare.platform'), rows: summary.byPlatform.map((g) => ({ ...g, label: PLATFORM_NAME[g.key] ?? g.key })) },
   ];
 
   return (
@@ -145,6 +158,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </p>
         ) : null}
       </section>
+
+      <PerHourCard data={work} t={t} locale={locale} labelFor={labelFor} />
 
       <MoneyMilestones milestones={milestones} tiktok={tiktok?.followers ?? null} t={t} />
 
