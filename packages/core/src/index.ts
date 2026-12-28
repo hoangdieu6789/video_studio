@@ -13,3 +13,4 @@ export * from './retention.ts';
 export * from './learn.ts';
 export * from './moments.ts';
 export * from './moment-project.ts';
+export * from './per-hour.ts';

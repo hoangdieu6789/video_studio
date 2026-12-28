@@ -119,6 +119,8 @@ const MIGRATIONS = [
      project_id TEXT, created_at TEXT NOT NULL);
    CREATE INDEX moments_asset ON moments(asset_id);
    CREATE TABLE moment_scans (asset_id TEXT PRIMARY KEY, scanned_at TEXT NOT NULL);`,
+  // Active editing seconds per project per day (for money per hour of work).
+  `CREATE TABLE work_time (project_id TEXT NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (project_id, day));`,
 ];
 
 export interface NewMoment {
@@ -467,6 +469,23 @@ export function openStore(file: string) {
     },
   };
 
+  const workTime = {
+    /** Add active editing seconds (one tick from the editor, at most 5 minutes). */
+    add(projectId: string, seconds: number, day = now().slice(0, 10)): void {
+      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 300) return;
+      db.prepare('INSERT INTO work_time (project_id, day, seconds) VALUES (?, ?, ?) ON CONFLICT(project_id, day) DO UPDATE SET seconds = seconds + excluded.seconds').run(
+        projectId,
+        day,
+        Math.round(seconds),
+      );
+    },
+    /** Seconds per project, from `sinceDay` (YYYY-MM-DD) on, or all time. */
+    byProject(sinceDay = '0000-00-00'): Record<string, number> {
+      const rows = db.prepare('SELECT project_id, SUM(seconds) AS s FROM work_time WHERE day >= ? GROUP BY project_id').all(sinceDay) as Row[];
+      return Object.fromEntries(rows.map((r) => [r.project_id as string, r.s as number]));
+    },
+  };
+
   const audience = {
     record(platform: string, followers: number, day = now().slice(0, 10)): void {
       db.prepare('INSERT INTO audience (platform, day, followers) VALUES (?, ?, ?) ON CONFLICT(platform, day) DO UPDATE SET followers = excluded.followers').run(
@@ -550,7 +569,7 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, retention, moments, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, workTime, retention, moments, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
