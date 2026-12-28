@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Keyboard, Layers, Loader2, Redo2, Scissors, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
-import type { Asset, RenderRow } from '@vs/core';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Keyboard, Layers, Loader2, Redo2, Scissors, Send, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
+import type { Account, Asset, RenderRow } from '@vs/core';
 import {
   STYLE_IDS,
   applyStylePreset,
@@ -27,6 +27,7 @@ import { Main, type RenderProps } from '@vs/remotion';
 import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
 import { useWorkTimer } from '@/lib/use-work-timer';
+import { PostSheet } from './PostSheet';
 import { formatBytes, formatDuration } from '@/lib/format';
 import { ProgressBar } from './ui';
 import { CaptionsPanel } from './CaptionsPanel';
@@ -40,7 +41,21 @@ import { VariantsDialog } from './VariantsDialog';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
-export function Editor({ initial, assets, renders: initialRenders, variantCount, parentId }: { initial: Project; assets: Asset[]; renders: RenderRow[]; variantCount: number; parentId: string | null }) {
+export function Editor({
+  initial,
+  assets,
+  renders: initialRenders,
+  accounts,
+  variantCount,
+  parentId,
+}: {
+  initial: Project;
+  assets: Asset[];
+  renders: RenderRow[];
+  accounts: Account[];
+  variantCount: number;
+  parentId: string | null;
+}) {
   const t = useT();
   useWorkTimer(initial.id);
   const [history, setHistory] = useState(() => createHistory(initial));
@@ -48,6 +63,7 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
   const [save, setSave] = useState<SaveState>('saved');
   const [note, setNote] = useState('edit');
   const [renders, setRenders] = useState(initialRenders);
+  const [posting, setPosting] = useState<RenderRow | null>(null);
   const [hookDraft, setHookDraft] = useState(getHook(initial));
   const [error, setError] = useState<string | null>(null);
   const [showVariants, setShowVariants] = useState(false);
@@ -451,7 +467,7 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
               <p className="text-sm text-muted">{t('editor.exports.empty')}</p>
             ) : (
               <ul className="space-y-2">
-                {renders.map((r) => (
+                {renders.map((r, i) => (
                   <li key={r.id} className="flex items-center gap-3 rounded-lg border border-line bg-card p-2 text-sm">
                     <video src={`/api/renders/${r.id}/file`} poster={`/api/renders/${r.id}/file?variant=thumb`} preload="none" className="h-14 w-8 rounded bg-black object-cover" muted />
                     <div className="min-w-0 flex-1">
@@ -460,6 +476,9 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
                         {formatDuration(r.durationMs)} · {formatBytes(r.sizeBytes)}
                       </div>
                     </div>
+                    <button type="button" className={i === 0 ? 'btn-primary px-3' : 'btn-ghost px-3'} onClick={() => setPosting(r)}>
+                      <Send size={16} aria-hidden /> {t('editor.post')}
+                    </button>
                     <a className="btn-ghost px-3" href={`/api/renders/${r.id}/file`} target="_blank" rel="noreferrer">
                       {t('editor.open')}
                     </a>
@@ -470,6 +489,7 @@ export function Editor({ initial, assets, renders: initialRenders, variantCount,
                 ))}
               </ul>
             )}
+            {posting ? <PostSheet render={{ id: posting.id, projectId: project.id, projectName: project.name, lang: project.captions?.lang ?? 'en' }} accounts={accounts} onClose={() => setPosting(null)} /> : null}
           </section>
         </aside>
       </div>

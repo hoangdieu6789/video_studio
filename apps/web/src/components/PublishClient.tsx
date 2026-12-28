@@ -7,6 +7,7 @@ import type { Account, Post, RenderRow, Retention, RetentionIssue } from '@vs/co
 import { useLocale, useT } from '@/lib/i18n/client';
 import { formatCompact, formatDuration } from '@/lib/format';
 import { RetentionPanel } from './RetentionPanel';
+import { PostSheet } from './PostSheet';
 
 type Platform = Post['platform'];
 type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi' };
@@ -27,195 +28,6 @@ const STATUS_STYLE: Record<Post['status'], string> = {
   manual_required: 'bg-warn/15 text-warn',
   failed: 'bg-danger/15 text-danger',
 };
-
-function PostForm({ render, accounts, onClose }: { render: RenderItem; accounts: Account[]; onClose: () => void }) {
-  const t = useT();
-  const router = useRouter();
-  const yt = accounts.filter((a) => a.platform === 'youtube');
-  const [platform, setPlatform] = useState<Platform>(yt.length ? 'youtube' : 'tiktok');
-  const [lang, setLang] = useState<'en' | 'vi'>(render.lang);
-  const [accountId, setAccountId] = useState(yt[0]?.id ?? '');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [hashtags, setHashtags] = useState('');
-  const [privacy, setPrivacy] = useState<'public' | 'unlisted' | 'private'>('public');
-  const [aiLabel, setAiLabel] = useState(false);
-  const [later, setLater] = useState(false);
-  const [when, setWhen] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const [orig, setOrig] = useState<{ level: 'ok' | 'medium' | 'high'; closest: { title: string; platform: string; score: number } | null } | null>(null);
-  useEffect(() => {
-    fetch(`/api/projects/${render.projectId}/originality`)
-      .then((r) => r.json())
-      .then(setOrig)
-      .catch(() => {});
-  }, [render.projectId]);
-
-  // Fill suggestions when the platform or language changes (the user can edit them).
-  useEffect(() => {
-    let live = true;
-    fetch(`/api/posts/suggest?renderId=${render.id}&platform=${platform}&lang=${lang}`)
-      .then((r) => r.json())
-      .then((s) => {
-        if (!live) return;
-        setTitle(s.title ?? '');
-        setDescription(s.description ?? '');
-        setHashtags((s.hashtags ?? []).join(' '));
-        setAiLabel(Boolean(s.aiLabel));
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [render.id, platform, lang]);
-
-  async function save() {
-    setBusy(true);
-    setError(null);
-    const res = await fetch('/api/posts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        renderId: render.id,
-        platform,
-        accountId: platform === 'youtube' ? accountId || null : null,
-        lang,
-        title,
-        description,
-        hashtags: hashtags.split(/\s+/).filter(Boolean).map((h) => (h.startsWith('#') ? h : `#${h}`)),
-        privacy,
-        aiLabel,
-        scheduledAt: later && when ? new Date(when).toISOString() : null,
-      }),
-    });
-    setBusy(false);
-    if (!res.ok) return setError((await res.json()).error);
-    onClose();
-    router.refresh();
-  }
-
-  const field = 'mt-1 block w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none focus:border-primary';
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="pf-title" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
-      <form
-        className="panel w-full max-w-xl space-y-4 p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <h2 id="pf-title" className="text-lg font-semibold">
-            {t('pub.new')} · <span className="text-muted">{render.projectName}</span>
-          </h2>
-          <button type="button" onClick={onClose} className="cursor-pointer rounded p-1 text-muted hover:text-fg" aria-label={t('common.cancel')}>
-            <X size={18} aria-hidden />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm">
-            {t('pub.platform')}
-            <select value={platform} onChange={(e) => setPlatform(e.target.value as Platform)} className={field}>
-              <option value="youtube">YouTube Shorts</option>
-              <option value="tiktok">TikTok</option>
-              <option value="instagram">Instagram Reels</option>
-              <option value="facebook">Facebook Reels</option>
-            </select>
-          </label>
-          <label className="text-sm">
-            {t('pub.lang')}
-            <select value={lang} onChange={(e) => setLang(e.target.value as 'en' | 'vi')} className={field}>
-              <option value="en">English</option>
-              <option value="vi">Tiếng Việt</option>
-            </select>
-          </label>
-        </div>
-        {platform === 'youtube' ? (
-          yt.length ? (
-            <label className="block text-sm">
-              {t('pub.channel')}
-              <select value={accountId} onChange={(e) => setAccountId(e.target.value)} className={field}>
-                {yt.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.handle}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="rounded-lg bg-warn/10 px-3 py-2 text-sm text-warn">{t('pub.noChannel')}</p>
-          )
-        ) : null}
-        {orig && orig.level !== 'ok' && orig.closest ? (
-          <p role="status" className={`flex gap-2 rounded-lg px-3 py-2 text-sm ${orig.level === 'high' ? 'bg-danger/10 text-danger' : 'bg-warn/10 text-warn'}`}>
-            <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden />
-            {t(orig.level === 'high' ? 'orig.high' : 'orig.medium', { title: orig.closest.title, platform: orig.closest.platform, n: Math.round(orig.closest.score * 100) })}
-          </p>
-        ) : null}
-        <label className="block text-sm">
-          {t('pub.titleField')} <span className="text-xs text-muted">({title.length}/100)</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required className={field} />
-        </label>
-        <label className="block text-sm">
-          {t('pub.description')}
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={5000} className={field} />
-        </label>
-        <label className="block text-sm">
-          {t('pub.hashtags')}
-          <input value={hashtags} onChange={(e) => setHashtags(e.target.value)} className={field} />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          {platform === 'youtube' ? (
-            <label className="text-sm">
-              {t('pub.privacy')}
-              <select value={privacy} onChange={(e) => setPrivacy(e.target.value as typeof privacy)} className={field}>
-                {(['public', 'unlisted', 'private'] as const).map((p) => (
-                  <option key={p} value={p}>
-                    {t(`pub.privacy.${p}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <div />
-          )}
-          <fieldset className="text-sm">
-            <legend>{t('pub.when')}</legend>
-            <div className="mt-1 flex gap-3">
-              <label className="flex items-center gap-1.5">
-                <input type="radio" checked={!later} onChange={() => setLater(false)} /> {t('pub.now')}
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input type="radio" checked={later} onChange={() => setLater(true)} /> {t('pub.later')}
-              </label>
-            </div>
-            {later ? <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required className={field} /> : null}
-          </fieldset>
-        </div>
-        <label className="flex items-start gap-2 rounded-lg bg-card p-3 text-sm">
-          <input type="checkbox" checked={aiLabel} onChange={(e) => setAiLabel(e.target.checked)} className="mt-1" />
-          <span>
-            <span className="flex items-center gap-1 font-medium">
-              <ShieldAlert size={14} className="text-warn" aria-hidden /> {t('pub.aiLabel')}
-            </span>
-            <span className="text-xs text-muted">{t('pub.aiLabel.hint')}</span>
-          </span>
-        </label>
-        {error ? <p className="text-sm text-danger">{t('common.error', { msg: error })}</p> : null}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button type="submit" className="btn-primary" disabled={busy || (platform === 'youtube' && !yt.length)}>
-            {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />} {t('pub.save')}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 /** Units sold by this video (typed in from TikTok Shop); commission is estimated from the product. */
 function SalesInput({ postId, sales }: { postId: string; sales: PostItem['sales'] }) {
@@ -354,9 +166,22 @@ function PostRow({ p, products }: { p: PostItem; products: ProductItem[] }) {
   );
 }
 
-export function PublishClient({ renders, posts, accounts, products }: { renders: RenderItem[]; posts: PostItem[]; accounts: Account[]; products: ProductItem[] }) {
+export function PublishClient({
+  renders,
+  posts,
+  accounts,
+  products,
+  openRender,
+}: {
+  renders: RenderItem[];
+  posts: PostItem[];
+  accounts: Account[];
+  products: ProductItem[];
+  /** Open the post sheet for this export (from "Do this next" or the editor). */
+  openRender?: string;
+}) {
   const t = useT();
-  const [form, setForm] = useState<RenderItem | null>(null);
+  const [form, setForm] = useState<RenderItem | null>(() => renders.find((r) => r.id === openRender) ?? null);
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
       <section aria-labelledby="ready-h">
@@ -391,7 +216,7 @@ export function PublishClient({ renders, posts, accounts, products }: { renders:
         </h2>
         {posts.length === 0 ? <p className="panel p-6 text-sm text-muted">{t('pub.posts.empty')}</p> : <ul className="space-y-3">{posts.map((p) => <PostRow key={p.id} p={p} products={products} />)}</ul>}
       </section>
-      {form ? <PostForm render={form} accounts={accounts} onClose={() => setForm(null)} /> : null}
+      {form ? <PostSheet render={form} accounts={accounts} onClose={() => setForm(null)} /> : null}
     </div>
   );
 }

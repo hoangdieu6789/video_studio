@@ -12,5 +12,5 @@ export function GET(req: Request) {
   if (!project) return Response.json({ error: 'project not found' }, { status: 404 });
   const platform = (q.get('platform') ?? 'youtube') as 'youtube' | 'tiktok' | 'instagram' | 'facebook';
   const lang = q.get('lang') === 'vi' ? 'vi' : 'en';
-  return Response.json({ ...suggestPostText(project.timeline, platform, lang), aiLabel: project.timeline.disclosure.syntheticScenes || project.timeline.disclosure.aiVoice });
+  return Response.json({ ...suggestPostText(project.timeline, platform, lang), aiLabel: project.timeline.disclosure.syntheticScenes || project.timeline.disclosure.aiVoice, isShort: project.timeline.kind !== 'compilation' });
 }
