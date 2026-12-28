@@ -38,20 +38,20 @@ const LANG_NAME = { vi: 'Vietnamese', en: 'English' } as const;
 const DUCK_VOLUME = 0.2;
 
 /**
- * Read a script aloud with a built-in voice and put it on the project timeline.
- * Returns the edited timeline (the editor commits it, so it can be undone); the saved project is
- * not changed here.
+ * Text -> a ready audio asset (WAV) in the chosen voice, with word timings for captions
+ * (whisper timings, script spelling).
  */
-export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promise<{ assetId: string; durationMs: number; timeline: Project }> {
+export async function synthVoice(
+  ctx: Omit<VoiceContext, 'store'> & { store: Store },
+  req: { text: string; voiceId: string; lang: 'vi' | 'en'; speed: number; name: string },
+): Promise<{ assetId: string; durationMs: number; words: CaptionWord[] }> {
   const voice = findVoice(req.voiceId) ?? clonedVoice(ctx.store, req.voiceId);
   if (!voice) throw new Error(`unknown voice ${req.voiceId}`);
   if (!voice.langs.includes(req.lang)) throw new Error(`${voice.name} does not speak ${LANG_NAME[req.lang]}`);
   const chunks = splitScript(req.text, 220);
   if (!chunks.length) throw new Error('the script is empty');
-  const row = ctx.store.projects.get(req.projectId);
-  if (!row) throw new Error(`no project ${req.projectId}`);
 
-  const asset = ctx.store.assets.create({ name: `Voice · ${voice.name} · ${row.name}`.slice(0, 120), kind: 'audio', origin: 'voice', originalPath: (id) => path.join(ctx.paths.voice, `${id}.wav`) });
+  const asset = ctx.store.assets.create({ name: `Voice · ${voice.name} · ${req.name}`.slice(0, 120), kind: 'audio', origin: 'voice', originalPath: (id) => path.join(ctx.paths.voice, `${id}.wav`) });
   const out = asset.originalPath;
   const parts: string[] = [];
   fs.mkdirSync(ctx.paths.voice, { recursive: true });
@@ -79,9 +79,20 @@ export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promi
 
   const durationMs = await ctx.durationMs(out);
   ctx.store.assets.update(asset.id, { status: 'ready', durationMs, hasAudio: true, error: null });
-  // Whisper gives the timings; the script gives the spelling.
   const words = scriptWords(await ctx.transcribe(out, req.lang), req.text);
   ctx.store.transcripts.save({ assetId: asset.id, lang: req.lang, model: 'voice', words });
-  const timeline = applyVoiceover(row.timeline, { assetId: asset.id, durationMs, words, lang: req.lang, duckVideo: req.duck ? DUCK_VOLUME : null, extendVideo: req.extendVideo });
-  return { assetId: asset.id, durationMs, timeline };
+  return { assetId: asset.id, durationMs, words };
+}
+
+/**
+ * Read a script aloud with a built-in voice and put it on the project timeline.
+ * Returns the edited timeline (the editor commits it, so it can be undone); the saved project is
+ * not changed here.
+ */
+export async function makeVoiceover(ctx: VoiceContext, req: VoiceRequest): Promise<{ assetId: string; durationMs: number; timeline: Project }> {
+  const row = ctx.store.projects.get(req.projectId);
+  if (!row) throw new Error(`no project ${req.projectId}`);
+  const { assetId, durationMs, words } = await synthVoice(ctx, { text: req.text, voiceId: req.voiceId, lang: req.lang, speed: req.speed, name: row.name });
+  const timeline = applyVoiceover(row.timeline, { assetId, durationMs, words, lang: req.lang, duckVideo: req.duck ? DUCK_VOLUME : null, extendVideo: req.extendVideo });
+  return { assetId, durationMs, timeline };
 }

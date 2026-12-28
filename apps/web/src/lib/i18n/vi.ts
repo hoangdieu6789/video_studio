@@ -324,6 +324,8 @@ export const vi: Messages = {
   'compile.goalOk': 'Từ 8 phút trở lên: độ dài tốt để tích giờ xem và có quảng cáo giữa video.',
   'compile.original': 'Hãy thêm phần mới (lời dẫn đầu video, bình luận trong editor) để YouTube không coi là nội dung dùng lại.',
   'compile.empty': 'Hãy làm ít nhất 2 video ngắn trước.',
+  'compile.narrate': 'Thêm lời dẫn (mở đầu + một câu ở mỗi chương)',
+  'compile.narrateHint': 'Claude viết lời, giọng đọc đọc lên, tiếng clip nhỏ đi khi đang đọc. Lời bình mới giúp YouTube coi video là nội dung gốc. Chỗ nào video ngắn đã có giọng đọc riêng thì bỏ qua lời dẫn.',
   'job.hooks': 'Gợi ý câu mở đầu',
   'hookcheck.title': 'Kiểm tra mở đầu',
   'hookcheck.scoreHint': 'trên 100. Giây đầu tiên quyết định người xem có ở lại không.',

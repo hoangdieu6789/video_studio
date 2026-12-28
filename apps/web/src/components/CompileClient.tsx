@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Film, Loader2 } from 'lucide-react';
-import type { Job } from '@vs/core';
+import type { Job, Voice } from '@vs/core';
 import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
 import { formatDuration } from '@/lib/format';
@@ -23,6 +23,19 @@ export function CompileClient({ items, lang: initialLang }: { items: Item[]; lan
   const [lang, setLang] = useState(initialLang);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [narrate, setNarrate] = useState(true);
+  const [voices, setVoices] = useState<{ vi: Voice[]; en: Voice[] } | null>(null);
+  const [voiceId, setVoiceId] = useState('');
+
+  useEffect(() => {
+    fetch('/api/voices')
+      .then((r) => r.json())
+      .then(setVoices)
+      .catch(() => {});
+  }, []);
+  // Cloned voices come first, so the default is the creator's own voice when there is one.
+  const list = voices?.[lang] ?? [];
+  const voice = list.find((v) => v.id === voiceId) ?? list[0];
 
   const status = jobId ? live.jobs.find((j) => j.id === jobId)?.status : undefined;
   useEffect(() => {
@@ -41,7 +54,7 @@ export function CompileClient({ items, lang: initialLang }: { items: Item[]; lan
 
   async function build() {
     setError(null);
-    const res = await fetch('/api/compilations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectIds: picked, lang }) });
+    const res = await fetch('/api/compilations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectIds: picked, lang, ...(narrate && voice ? { voiceId: voice.id } : {}) }) });
     const data = await res.json();
     if (res.ok) setJobId(data.id);
     else setError(data.error);
@@ -70,7 +83,24 @@ export function CompileClient({ items, lang: initialLang }: { items: Item[]; lan
         </div>
         <ProgressBar value={Math.min(1, total / GOAL_MS)} label={t('compile.goal')} />
         <p className="text-xs text-muted">{total <= SHORTS_LIMIT_MS ? t('compile.tooShort') : total < GOAL_MS ? t('compile.belowGoal') : t('compile.goalOk')}</p>
-        <p className="text-xs text-warn">{t('compile.original')}</p>
+        <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={narrate} onChange={(e) => setNarrate(e.target.checked)} /> {t('compile.narrate')}
+          </label>
+          {narrate ? (
+            <label className="text-sm">
+              <span className="sr-only">{t('idea.voice')}</span>
+              <select value={voice?.id ?? ''} onChange={(e) => setVoiceId(e.target.value)} aria-label={t('idea.voice')} className="block rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none focus:border-primary">
+                {list.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <span className="basis-full text-xs text-muted">{narrate ? t('compile.narrateHint') : t('compile.original')}</span>
+        </div>
       </section>
       {error ? (
         <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">

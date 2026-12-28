@@ -83,8 +83,12 @@ const voiceCtx = {
 const handlers = {
   compile: async (job: { payload: Record<string, unknown> }) =>
     makeCompilation(
-      { store, claude: (prompt) => askClaude(prompt, compilationJsonSchema(), path.join(paths.ai, 'compile'), 3) },
-      { projectIds: Array.isArray(job.payload.projectIds) ? job.payload.projectIds.map(String) : [], lang: job.payload.lang === 'en' ? 'en' : 'vi' },
+      { ...voiceCtx, claude: (prompt) => askClaude(prompt, compilationJsonSchema(), path.join(paths.ai, 'compile'), 3) },
+      {
+        projectIds: Array.isArray(job.payload.projectIds) ? job.payload.projectIds.map(String) : [],
+        lang: job.payload.lang === 'en' ? 'en' : 'vi',
+        voiceId: typeof job.payload.voiceId === 'string' ? job.payload.voiceId : undefined,
+      },
     ),
   hooks: async (job: { payload: Record<string, unknown> }) =>
     suggestHooks(

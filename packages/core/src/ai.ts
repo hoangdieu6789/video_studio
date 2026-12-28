@@ -213,10 +213,21 @@ export const CompilationPlanSchema = z.object({
   order: z.array(z.number().int().min(0)).min(1),
   /** Chapter title per position in `order`. */
   chapters: z.array(z.string().trim().min(1).max(80)),
+  /** Narration (when asked): spoken intro, and one spoken line per position in `order`. */
+  intro: z.string().trim().max(300).default(''),
+  lines: z.array(z.string().trim().max(200)).default([]),
 });
 
-export function buildCompilationPrompt(input: { lang: 'vi' | 'en'; videos: { index: number; title: string; seconds: number; speech: string }[] }): string {
-  const list = input.videos.map((v) => `${v.index}. "${v.title}" (${Math.round(v.seconds)} s)${v.speech ? ` — says: "${v.speech.slice(0, 200)}"` : ''}`).join('\n');
+export function buildCompilationPrompt(input: { lang: 'vi' | 'en'; videos: { index: number; title: string; seconds: number; speech: string; voiced?: boolean }[]; narrate?: boolean }): string {
+  const list = input.videos
+    .map((v) => `${v.index}. "${v.title}" (${Math.round(v.seconds)} s${v.voiced ? ', has its own voice-over' : ''})${v.speech ? ` — says: "${v.speech.slice(0, 200)}"` : ''}`)
+    .join('\n');
+  const narration = input.narrate
+    ? `
+- intro: what the creator says at the very start, in ${LANG_NAME[input.lang]}, 1-2 short spoken sentences (about 4-6 s): who they are with (dad and the cat) and why to keep watching.
+- lines: one spoken line per position in order (max 12 words each), in ${LANG_NAME[input.lang]}, said at the start of that chapter: a personal comment or a tease, in the creator's own voice. Add real commentary, not just the chapter title. The first line is said right after the intro.
+  A line must be shorter than its video (people speak about 2.5 words per second; for the first video count the intro too). For a video that has its own voice-over, use an empty string (it would talk over that voice); if the first video has one, start the order with a video that does not, if you can.`
+    : '';
   return `You plan a long YouTube video (a compilation) made from a creator's own short videos of family and pets.
 
 Videos:
@@ -226,7 +237,7 @@ Return:
 - order: the video indices in the best watching order (start with a strong one, build up, end on the best or funniest). Use every video once.
 - chapters: one short chapter title per position in order (max 6 words each), in ${LANG_NAME[input.lang]}, saying what happens (they become YouTube chapters).
 - title: a YouTube title for the whole video in ${LANG_NAME[input.lang]} (max 70 characters, honest, curious).
-- hook: on-screen text for the first seconds (max 7 words), in ${LANG_NAME[input.lang]}.`;
+- hook: on-screen text for the first seconds (max 7 words), in ${LANG_NAME[input.lang]}.${narration}`;
 }
 
 export function compilationJsonSchema(): Record<string, unknown> {

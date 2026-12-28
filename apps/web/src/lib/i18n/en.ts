@@ -322,6 +322,8 @@ export const en = {
   'compile.goalOk': '8 minutes or more: good length for watch hours and mid-roll ads.',
   'compile.original': 'Add something new (a voice-over intro, comments in the editor), so YouTube does not see it as reused content.',
   'compile.empty': 'Make at least 2 short videos first.',
+  'compile.narrate': 'Add narration (intro + a line at each chapter)',
+  'compile.narrateHint': 'Claude writes the lines, the voice reads them, and the clips get quieter while it speaks. New commentary helps YouTube see the video as original. Lines are skipped where a short already has its own voice-over.',
   'job.hooks': 'Hook ideas',
   'hookcheck.title': 'Hook check',
   'hookcheck.scoreHint': 'out of 100. The first second decides if people keep watching.',

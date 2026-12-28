@@ -43,8 +43,10 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Long video (compilation)**: pick finished shorts in order; Claude orders them and writes chapter
   titles, a title and a hook. The app joins them into one long video (captions, voice-overs and
   music move with each part, a chapter card at each start). Post text gets YouTube chapters
-  ("0:00 …", only when YouTube would accept them) and no #Shorts. Aim for 8+ minutes, and add
-  something new (intro voice-over, comments) so it is not seen as reused content.
+  ("0:00 …", only when YouTube would accept them) and no #Shorts. Aim for 8+ minutes. Narration
+  (on by default): Claude writes an intro and a line per chapter, read in your cloned voice (or a
+  built-in one); clips get quieter under it and its words become the captions. Lines are left out
+  where a short already has its own voice-over.
 - **Hook check** (editor): a score out of 100 and simple rules for the first second: no talking at
   the start, no hook text or a long one (over 7 words), a silent tail, under 5 s or over 60 s.
   One-click fixes cut the silent start or end (captions stay in sync). "Suggest 3 hooks" asks
