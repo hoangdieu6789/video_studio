@@ -12,3 +12,4 @@ export * from './music.ts';
 export * from './hook.ts';
 export * from './compilation.ts';
 export * from './narration.ts';
+export * from './product-cta.ts';

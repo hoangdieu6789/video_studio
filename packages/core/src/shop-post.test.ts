@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openStore, type Store } from './store.ts';
-import { attachProduct } from './shop-post.ts';
+import { attachProduct, attachProjectProduct } from './shop-post.ts';
 
 let dir: string;
 let store: Store;
@@ -49,5 +49,20 @@ describe('attachProduct', () => {
     expect(attachProduct(store, post.id, prod.id, Date.now()).ok).toBe(true);
     expect(attachProduct(store, post.id, null, Date.now())).toEqual({ ok: true });
     expect(store.shop.productOf(post.id)).toBeNull();
+  });
+});
+
+describe('attachProjectProduct', () => {
+  it('puts the project product on a new TikTok post; does nothing for YouTube or projects without one', () => {
+    store.audience.record('tiktok', 1200);
+    const prod = store.shop.products.create(tunnel);
+    store.shop.setProjectProduct('p', prod.id);
+    const tt = newPost('tiktok');
+    expect(attachProjectProduct(store, tt.id, Date.now())).toEqual({ ok: true });
+    expect(store.shop.productOf(tt.id)?.id).toBe(prod.id);
+    expect(store.posts.get(tt.id)!.description).toContain('Hầm cho mèo');
+    expect(attachProjectProduct(store, newPost('youtube').id, Date.now())).toBeNull();
+    store.shop.setProjectProduct('p', null);
+    expect(attachProjectProduct(store, newPost('tiktok').id, Date.now())).toBeNull();
   });
 });

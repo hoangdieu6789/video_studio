@@ -62,11 +62,21 @@ export function shopRepo(db: DatabaseSync, money: { add(e: Omit<MoneyEntry, 'id'
     remove(id: string): void {
       db.prepare('DELETE FROM products WHERE id = ?').run(id);
       db.prepare('DELETE FROM post_products WHERE product_id = ?').run(id);
+      db.prepare('DELETE FROM project_products WHERE product_id = ?').run(id);
     },
   };
 
   return {
     products,
+    /** The product a project was made to sell (null clears it). */
+    setProjectProduct(projectId: string, productId: string | null): void {
+      if (!productId) db.prepare('DELETE FROM project_products WHERE project_id = ?').run(projectId);
+      else db.prepare('INSERT INTO project_products (project_id, product_id) VALUES (?, ?) ON CONFLICT(project_id) DO UPDATE SET product_id = excluded.product_id').run(projectId, productId);
+    },
+    productOfProject(projectId: string): Product | null {
+      const r = db.prepare('SELECT p.* FROM project_products pp JOIN products p ON p.id = pp.product_id WHERE pp.project_id = ?').get(projectId) as Row | undefined;
+      return r ? toProduct(r) : null;
+    },
     /** Link a product to a post (null clears it). One product per post. */
     attach(postId: string, productId: string | null, at = now()): void {
       if (!productId) db.prepare('DELETE FROM post_products WHERE post_id = ?').run(postId);

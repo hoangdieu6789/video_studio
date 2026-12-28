@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { z } from 'zod';
-import { IdeaPlanSchema, OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project, type StyleId } from '@vs/timeline';
+import { HOOK_MAX_WORDS, IdeaPlanSchema, OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project, type StyleId } from '@vs/timeline';
 import { MOMENT_LABELS, type MomentLabel } from './moments.ts';
 
 /**
@@ -84,7 +84,7 @@ Rules:
 - style is one of: ${STYLE_IDS.join(', ')}. effect per segment is one of: ${PLAN_EFFECTS.join(', ')}.
 - segments use clip ids and startMs/endMs inside the clip. Keep each video between 10 and 60 s.
 - Cut boring parts and pauses; keep sentences whole; the first 2 seconds must grab attention.
-- hook: short on-screen text for the first seconds (max 8 words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
+- hook: short on-screen text for the first seconds (max ${HOOK_MAX_WORDS} words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
 - Set syntheticScene to true when the edit makes a realistic scene that did not happen (e.g. fake security-cam footage).
 - Use the creator's real footage; do not invent events that are not in the clips.`;
 }
@@ -143,7 +143,7 @@ ${clipList(input.assets, input.transcripts)}
 ${lessonBlock(input.lessons)}
 Write:
 - script: the voice-over, in ${LANG_NAME[input.lang]}, about ${input.seconds} s long (about ${input.seconds * CHARS_PER_SECOND} characters). Spoken style, short sentences, a strong first line. You may add [cười] or [thở dài] for a laugh or a sigh (Vietnamese only).
-- hook: on-screen text for the first seconds (max 8 words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
+- hook: on-screen text for the first seconds (max ${HOOK_MAX_WORDS} words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.
 - segments: clips in order, using clip ids and startMs/endMs inside the clip, together about ${input.seconds} s. Pick footage that matches what the voice says at that moment. Prefer parts without important speech, because the voice-over plays on top (the clips' own sound is lowered).
 - style: ${input.style} is preferred (one of ${STYLE_IDS.join(', ')}). effect per segment: ${PLAN_EFFECTS.join(', ')}.
 - syntheticScene: true only if the edit shows a realistic scene that did not happen.

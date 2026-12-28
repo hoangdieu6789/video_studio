@@ -3,6 +3,14 @@ import type { Store } from './store.ts';
 
 export type AttachResult = { ok: true } | { ok: false; reason: 'notFound' | 'notTiktok' | 'noAccess' | 'weeklyLimit' };
 
+/** When a TikTok post is made from a project that sells a product, put that product on it. Null = nothing to do. */
+export function attachProjectProduct(store: Store, postId: string, now: number): AttachResult | null {
+  const post = store.posts.get(postId);
+  if (!post || post.platform !== 'tiktok') return null;
+  const product = store.shop.productOfProject(post.projectId);
+  return product ? attachProduct(store, postId, product.id, now) : null;
+}
+
 /**
  * Put a TikTok Shop product on a post: remember it, add the cart line + ad disclosure to the post
  * text, and keep within what the account may do (no cart under 200 followers, 7 a week under 1,000).

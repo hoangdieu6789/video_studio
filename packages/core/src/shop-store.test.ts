@@ -72,3 +72,14 @@ describe('shop.byPost', () => {
     });
   });
 });
+
+describe('shop project product', () => {
+  it('remembers the product a project was made to sell, and forgets it when the product is removed', () => {
+    const p = store.shop.products.create(tunnel);
+    store.shop.setProjectProduct('proj1', p.id);
+    expect(store.shop.productOfProject('proj1')?.id).toBe(p.id);
+    expect(store.shop.productOfProject('proj2')).toBeNull();
+    store.shop.products.remove(p.id);
+    expect(store.shop.productOfProject('proj1')).toBeNull();
+  });
+});
