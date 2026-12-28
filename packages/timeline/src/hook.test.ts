@@ -88,6 +88,8 @@ describe('hookCheck', () => {
     const long = proj(200, 19_800);
     long.tracks.find((t) => t.kind === 'video')!.items[0]!.durationFrames = 30 * 75;
     expect(hookCheck(setHook(long, 'Wait')).issues.map((i) => i.id)).toContain('tooLong');
+    // a compilation is meant to be long
+    expect(hookCheck(setHook({ ...long, kind: 'compilation' }, 'Wait')).issues.map((i) => i.id)).not.toContain('tooLong');
   });
 
   it('does not judge silence when a voice-over drives the captions, or when there are no captions', () => {

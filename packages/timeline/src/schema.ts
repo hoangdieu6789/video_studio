@@ -165,6 +165,10 @@ export const ProjectSchema = z.object({
   tracks: z.array(TrackSchema).default([]),
   captions: CaptionTrackSchema.optional(),
   disclosure: DisclosureSchema.default({ syntheticScenes: false, aiVoice: false, aiMusic: false }),
+  /** 'compilation' = a long video made from several shorts (chapters, no #Shorts). */
+  kind: z.enum(['short', 'compilation']).default('short'),
+  /** Chapters for long videos (YouTube shows them from the description). */
+  chapters: z.array(z.object({ title: z.string().min(1).max(100), startFrame: frame })).default([]),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 /** Input shape (defaults optional), e.g. for AI-written JSON. */
