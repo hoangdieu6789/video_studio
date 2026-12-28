@@ -49,6 +49,12 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Projects**: status on each card (draft / exported / posted on …), filter by posted state,
   versions of a video grouped with "Keep this one" (archives the others, nothing deleted).
   Publish shows only the newest export that still needs posting; the rest are under "More exports".
+- **Sales video from a link** (TikTok Shop page): paste a TikTok Shop link (the app tries to read
+  the name, picture and price), check the name and commission, and click once: Claude writes a
+  short honest script around your clips, the voice reads it, a "🛒 Link in the cart" line is added
+  for the last 3 s, and the video is exported. The project remembers its product: TikTok posts of
+  it get the product, the cart line and the ad disclosure automatically. Everything stays
+  editable (editor: change or remove the product, turn the cart line on or off; undo works).
 - **TikTok Shop**: keep TikTok Shop products (link, price, commission %), see your cart access
   (links only under 200 followers, up to 7 shoppable videos a week at 200-999, full affiliate from
   1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an

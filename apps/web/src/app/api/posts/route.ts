@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachProjectProduct } from '@vs/core';
 import { store } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
@@ -30,5 +31,8 @@ export async function POST(req: Request) {
   const render = s.renders.get(body.data.renderId);
   if (!render) return Response.json({ error: 'export not found' }, { status: 404 });
   if (body.data.platform === 'youtube' && !body.data.accountId) return Response.json({ error: 'choose a YouTube channel (connect one in Settings)' }, { status: 400 });
-  return Response.json(s.posts.create({ ...body.data, projectId: render.projectId }), { status: 201 });
+  const post = s.posts.create({ ...body.data, projectId: render.projectId });
+  // A sales video's product goes on its TikTok post (cart line + ad disclosure in the text).
+  const shop = attachProjectProduct(s, post.id, Date.now());
+  return Response.json({ ...s.posts.get(post.id), shop: shop && !shop.ok ? shop.reason : null }, { status: 201 });
 }

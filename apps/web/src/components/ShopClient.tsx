@@ -6,6 +6,7 @@ import { ExternalLink, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import type { Product, ShopLevel } from '@vs/core';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { ProgressBar } from './ui';
+import { SellButton, SellPanel } from './SellPanel';
 
 type Access = { level: ShopLevel; weeklyVideos: number | null; next: number | null; followers: number | null; left: number | null };
 type Item = Product & { units: number; earnedVnd: number };
@@ -14,7 +15,7 @@ const CATEGORIES = ['pet', 'kids', 'home', 'food', 'other'] as const;
 const field = 'mt-1 block w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none focus:border-primary';
 
 /** Products from TikTok Shop, cart access, and commission typed in from the TikTok app. */
-export function ShopClient({ access, products, usdVnd }: { access: Access; products: Item[]; usdVnd: number }) {
+export function ShopClient({ access, products, usdVnd, lang }: { access: Access; products: Item[]; usdVnd: number; lang: 'vi' | 'en' }) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -53,6 +54,7 @@ export function ShopClient({ access, products, usdVnd }: { access: Access; produ
   const total = products.reduce((n, p) => n + p.earnedVnd, 0);
   return (
     <div className="space-y-6">
+      <SellPanel defaultLang={lang} />
       <section className="panel space-y-3 p-5" aria-labelledby="shop-access">
         <h2 id="shop-access" className="flex items-center gap-2 font-semibold">
           <ShoppingBag size={16} aria-hidden /> {t(`shop.level.${access.level}`)}
@@ -162,6 +164,7 @@ export function ShopClient({ access, products, usdVnd }: { access: Access; produ
                     className="w-24 rounded-lg border border-line bg-card px-2 py-1.5 text-sm outline-none focus:border-primary"
                   />
                 </label>
+                <SellButton productId={p.id} defaultLang={lang} />
                 <button type="button" className="btn-ghost min-h-9 px-3 text-xs" disabled={!Number(sale[p.id])} onClick={() => void recordSale(p.id)}>
                   {t('shop.record')}
                 </button>

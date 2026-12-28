@@ -9,7 +9,7 @@ export const metadata = { title: 'TikTok Shop' };
 const requestTime = () => Date.now();
 
 export default async function ShopPage() {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const s = store();
   const followers = s.audience.latest('tiktok')?.followers ?? null;
   const access = shopAccess(followers);
@@ -22,6 +22,7 @@ export default async function ShopPage() {
         access={{ ...access, followers, left: shoppableLeft(access, s.shop.attachedTimes(), requestTime()) }}
         products={products}
         usdVnd={config.usdVnd}
+        lang={locale === 'vi' ? 'vi' : 'en'}
       />
     </Page>
   );
