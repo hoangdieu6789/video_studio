@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { z } from 'zod';
 import { IdeaPlanSchema, OpSchema, PlanListSchema, STYLE_IDS, PLAN_EFFECTS, CAPTION_STYLES, type CaptionWord, type Project, type StyleId } from '@vs/timeline';
+import { MOMENT_LABELS, type MomentLabel } from './moments.ts';
 
 /**
  * Claude Code as the planner/editor. We call the user's own logged-in `claude` CLI headless
@@ -151,6 +152,42 @@ Use only the footage listed; do not invent events that the footage cannot show.`
 
 export function ideaJsonSchema(): Record<string, unknown> {
   return forClaude(IdeaPlanSchema);
+}
+
+/** Claude's labels for detected moments. */
+export const MomentLabelsSchema = z.object({
+  moments: z.array(
+    z.object({
+      index: z.number().int().min(0),
+      label: z.enum(MOMENT_LABELS as [MomentLabel, ...MomentLabel[]]),
+      /** Short title for the moment, in the creator's language. */
+      title: z.string().trim().min(1).max(80),
+      /** 0-10: how well the first second would stop someone scrolling. */
+      hookScore: z.number().min(0).max(10),
+    }),
+  ),
+});
+
+export function buildMomentsPrompt(input: {
+  lang: 'vi' | 'en';
+  moments: { index: number; clipName: string; startMs: number; endMs: number; reasons: string[]; frames: string[]; speech: string }[];
+}): string {
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  const list = input.moments
+    .map((m) => `${m.index}. ${m.clipName} ${s(m.startMs)}-${s(m.endMs)} s (found by: ${m.reasons.join(', ') || 'score'}); frames: ${m.frames.join(', ')}${m.speech ? `; speech: "${m.speech}"` : ''}`)
+    .join('\n');
+  return `You review short moments found automatically in a creator's home footage (family and pets), to pick the best ones for TikTok / YouTube Shorts.
+Look at the frame images of each moment with the Read tool and read the speech.
+
+Moments:
+${list}
+
+For every moment return: index, label (one of ${MOMENT_LABELS.join(', ')}), a short title in ${LANG_NAME[input.lang]} that says what happens, and hookScore 0-10 (10 = the first second would stop someone from scrolling; 0 = nothing happens, blurry or empty).
+Be strict: most home footage is 3-6.`;
+}
+
+export function momentsJsonSchema(): Record<string, unknown> {
+  return forClaude(MomentLabelsSchema);
 }
 
 export function planJsonSchema(): Record<string, unknown> {

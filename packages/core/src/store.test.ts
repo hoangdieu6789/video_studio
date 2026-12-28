@@ -178,3 +178,26 @@ describe('audience (hand-entered follower counts)', () => {
     expect(store.audience.latest('tiktok')).toEqual({ followers: 400, day: '2027-01-11', perDay: 28 });
   });
 });
+
+describe('moments', () => {
+  it('replaces the moments of a clip on rescan, lists best first, and marks used ones', () => {
+    store.moments.replaceForAsset('a1', [
+      { startMs: 0, endMs: 4000, score: 40, reasons: ['laugh'], label: 'funny', title: 'Laugh', hookScore: 6, thumbPath: '/t/1.jpg' },
+      { startMs: 9000, endMs: 15000, score: 90, reasons: ['loud', 'motion'], label: 'action', title: 'Jump', hookScore: 8, thumbPath: '/t/2.jpg' },
+    ]);
+    store.moments.replaceForAsset('a2', [{ startMs: 0, endMs: 3000, score: 10, reasons: [], label: 'moment', title: 'x', hookScore: 2, thumbPath: null }]);
+    const all = store.moments.list();
+    expect(all.map((m) => m.title)).toEqual(['Jump', 'Laugh', 'x']);
+    expect(store.moments.scannedAssets()).toEqual(new Set(['a1', 'a2']));
+    store.moments.markUsed(all[0]!.id, 'proj1');
+    expect(store.moments.get(all[0]!.id)?.projectId).toBe('proj1');
+    expect(store.moments.list({ unused: true }).map((m) => m.title)).toEqual(['Laugh', 'x']);
+    // a rescan keeps used moments
+    store.moments.replaceForAsset('a1', []);
+    expect(store.moments.list().map((m) => m.title)).toEqual(['Jump', 'x']);
+  });
+  it('remembers a clip with no moments as scanned', () => {
+    store.moments.replaceForAsset('a3', []);
+    expect(store.moments.scannedAssets().has('a3')).toBe(true);
+  });
+});
