@@ -10,7 +10,8 @@ import { RetentionPanel } from './RetentionPanel';
 import { PostSheet } from './PostSheet';
 
 type Platform = Post['platform'];
-type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi' };
+type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi'; missing?: Platform[] };
+const PLATFORM_NAME: Record<Platform, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' };
 type ProductItem = { id: string; name: string };
 type PostItem = Post & { productId: string | null; sales: { units: number; commissionVnd: number } | null; views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
 
@@ -168,12 +169,15 @@ function PostRow({ p, products }: { p: PostItem; products: ProductItem[] }) {
 
 export function PublishClient({
   renders,
+  more,
   posts,
   accounts,
   products,
   openRender,
 }: {
   renders: RenderItem[];
+  /** Older or already posted exports. */
+  more: RenderItem[];
   posts: PostItem[];
   accounts: Account[];
   products: ProductItem[];
@@ -181,7 +185,7 @@ export function PublishClient({
   openRender?: string;
 }) {
   const t = useT();
-  const [form, setForm] = useState<RenderItem | null>(() => renders.find((r) => r.id === openRender) ?? null);
+  const [form, setForm] = useState<RenderItem | null>(() => [...renders, ...more].find((r) => r.id === openRender) ?? null);
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
       <section aria-labelledby="ready-h">
@@ -201,6 +205,7 @@ export function PublishClient({
                   <div className="text-xs text-muted">
                     {t(`style.${r.style}` as never)} · {formatDuration(r.durationMs)}
                   </div>
+                  {r.missing?.length ? <div className="text-xs text-warn">{t('pub.missing', { where: r.missing.map((m) => PLATFORM_NAME[m]).join(', ') })}</div> : null}
                   <button type="button" className="btn-primary min-h-9 w-full whitespace-nowrap px-2 text-xs" onClick={() => setForm(r)}>
                     <Plus size={14} aria-hidden /> {t('pub.new')}
                   </button>
@@ -209,6 +214,24 @@ export function PublishClient({
             ))}
           </ul>
         )}
+        {more.length ? (
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm text-muted hover:text-fg">{t('pub.more', { n: more.length })}</summary>
+            <ul className="mt-2 space-y-1">
+              {more.map((r) => (
+                <li key={r.id} className="flex items-center gap-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate">{r.projectName}</span>
+                  <span className="text-xs text-muted">
+                    {t(`style.${r.style}` as never)} · {formatDuration(r.durationMs)}
+                  </span>
+                  <button type="button" className="btn-ghost min-h-8 px-2 text-xs" onClick={() => setForm(r)}>
+                    <Plus size={12} aria-hidden /> {t('pub.new')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
       </section>
       <section aria-labelledby="posts-h">
         <h2 id="posts-h" className="label mb-3">

@@ -124,6 +124,8 @@ const MIGRATIONS = [
   `CREATE TABLE work_time (project_id TEXT NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (project_id, day));`,
   // TikTok Shop: products, product per post, commission entries.
   SHOP_MIGRATION,
+  // Archived projects are hidden from lists (files and posts are kept).
+  `ALTER TABLE projects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export interface NewMoment {
@@ -283,14 +285,26 @@ export function openStore(file: string) {
       const r = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Row | undefined;
       return r ? toProject(r) : null;
     },
-    list(): Omit<ProjectRow, 'timeline'>[] {
-      return (db.prepare('SELECT id, name, variant_of, created_at, updated_at FROM projects ORDER BY updated_at DESC').all() as Row[]).map((r) => ({
+    list(): (Omit<ProjectRow, 'timeline'> & { archived: boolean })[] {
+      return (db.prepare('SELECT id, name, variant_of, created_at, updated_at, archived FROM projects ORDER BY updated_at DESC').all() as Row[]).map((r) => ({
         id: r.id as string,
         name: r.name as string,
         variantOf: (r.variant_of as string) ?? null,
         createdAt: r.created_at as string,
         updatedAt: r.updated_at as string,
+        archived: r.archived === 1,
       }));
+    },
+    /** Hide a project from lists (its files and posts stay). */
+    setArchived(id: string, archived: boolean): void {
+      db.prepare('UPDATE projects SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id);
+    },
+    /** Keep this project of its family (the parent and its variants) and archive the others. Returns how many were archived. */
+    keepOnly(id: string): number {
+      const row = db.prepare('SELECT variant_of FROM projects WHERE id = ?').get(id) as Row | undefined;
+      if (!row) return 0;
+      const root = (row.variant_of as string | null) ?? id;
+      return Number(db.prepare('UPDATE projects SET archived = 1 WHERE (id = ? OR variant_of = ?) AND id != ? AND archived = 0').run(root, root, id).changes);
     },
     save(id: string, timeline: Project, note: string): ProjectRow {
       const checked = parseProject(timeline);

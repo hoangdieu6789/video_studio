@@ -126,6 +126,19 @@ describe('variants', () => {
     expect(store.projects.variants(parent.id).map((p) => p.id)).toEqual([v1.id]);
     expect(store.projects.get(parent.id)?.variantOf).toBeNull();
   });
+
+  it('keeps one project of a family and archives the others (never deletes), and can bring one back', () => {
+    const parent = store.projects.create('Dad', (id) => createProject({ id, name: 'Dad', assets: [] }));
+    const v1 = store.projects.create('Dad · funny', (id) => createProject({ id, name: 'Dad · funny', assets: [] }), { variantOf: parent.id });
+    const v2 = store.projects.create('Dad · story', (id) => createProject({ id, name: 'Dad · story', assets: [] }), { variantOf: parent.id });
+    const other = store.projects.create('Other', (id) => createProject({ id, name: 'Other', assets: [] }));
+    expect(store.projects.keepOnly(v1.id)).toBe(2);
+    const byId = new Map(store.projects.list().map((p) => [p.id, p.archived]));
+    expect([byId.get(parent.id), byId.get(v1.id), byId.get(v2.id), byId.get(other.id)]).toEqual([true, false, true, false]);
+    expect(store.projects.get(parent.id)).not.toBeNull();
+    store.projects.setArchived(parent.id, false);
+    expect(store.projects.list().find((p) => p.id === parent.id)?.archived).toBe(false);
+  });
 });
 
 describe('chat', () => {

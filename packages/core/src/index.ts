@@ -17,3 +17,4 @@ export * from './per-hour.ts';
 export * from './shop.ts';
 export * from './shop-post.ts';
 export * from './next-step.ts';
+export * from './project-status.ts';
