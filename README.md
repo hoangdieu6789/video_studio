@@ -40,6 +40,12 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **TikTok Shop**: keep TikTok Shop products (link, price, commission %), see your cart access
+  (links only under 200 followers, up to 7 shoppable videos a week at 200-999, full affiliate from
+  1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an
+  ad disclosure and #tiktokshop), and type in units sold: commission is added to revenue (VND →
+  USD with `VS_USD_VND`, default 26,000). TikTok has no API for this, so you add the product in the
+  TikTok app when posting and turn on "Commercial content".
 - **Per hour of work** (dashboard): the editor counts active editing time (page visible and a
   click, key or scroll in the last 2 minutes; 30 s ticks). The card shows editing hours, profit per
   hour and views per hour for the period, and views per hour by style, platform and language (a

@@ -26,6 +26,11 @@ describe('loadConfig', () => {
   it('rejects a bad port', () => {
     expect(() => loadConfig({ VS_PORT: 'abc' })).toThrow(/VS_PORT/);
   });
+  it('reads the USD to VND rate for TikTok Shop commission (default 26,000)', () => {
+    expect(loadConfig({}).usdVnd).toBe(26_000);
+    expect(loadConfig({ VS_USD_VND: '25400' }).usdVnd).toBe(25_400);
+    expect(() => loadConfig({ VS_USD_VND: '-1' })).toThrow(/VS_USD_VND/);
+  });
 });
 
 describe('autoConcurrency', () => {

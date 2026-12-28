@@ -125,7 +125,7 @@ const toMetric = (r: Row): Metric => ({
 
 const POST_COLUMNS: Record<string, string> = {
   status: 'status', remoteId: 'remote_id', remoteUrl: 'remote_url', publishedAt: 'published_at', error: 'error',
-  attempts: 'attempts', scheduledAt: 'scheduled_at', title: 'title', description: 'description',
+  attempts: 'attempts', scheduledAt: 'scheduled_at', title: 'title', description: 'description', hashtags: 'hashtags',
 };
 
 export function publishingRepos(db: DatabaseSync, nextSeq: () => number) {
@@ -181,14 +181,14 @@ export function publishingRepos(db: DatabaseSync, nextSeq: () => number) {
     due(at: Date): Post[] {
       return (db.prepare("SELECT * FROM posts WHERE status = 'queued' AND (scheduled_at IS NULL OR scheduled_at <= ?) ORDER BY seq").all(at.toISOString()) as Row[]).map(toPost);
     },
-    update(id: string, patch: Partial<Pick<Post, 'status' | 'remoteId' | 'remoteUrl' | 'publishedAt' | 'error' | 'attempts' | 'scheduledAt' | 'title' | 'description'>>): void {
+    update(id: string, patch: Partial<Pick<Post, 'status' | 'remoteId' | 'remoteUrl' | 'publishedAt' | 'error' | 'attempts' | 'scheduledAt' | 'title' | 'description' | 'hashtags'>>): void {
       const sets: string[] = [];
       const values: (string | number | null)[] = [];
       for (const [k, v] of Object.entries(patch)) {
         const col = POST_COLUMNS[k];
         if (!col) throw new Error(`unknown post field ${k}`);
         sets.push(`${col} = ?`);
-        values.push(v as string | number | null);
+        values.push(k === 'hashtags' ? JSON.stringify(v) : (v as string | number | null));
       }
       if (sets.length) db.prepare(`UPDATE posts SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
     },

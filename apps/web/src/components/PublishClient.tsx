@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Copy, Download, ExternalLink, Loader2, Plus, RotateCcw, Send, ShieldAlert, Trash2, X } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Loader2, Plus, RotateCcw, Send, ShieldAlert, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { Account, Post, RenderRow, Retention, RetentionIssue } from '@vs/core';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { formatCompact, formatDuration } from '@/lib/format';
@@ -10,7 +10,8 @@ import { RetentionPanel } from './RetentionPanel';
 
 type Platform = Post['platform'];
 type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi' };
-type PostItem = Post & { views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
+type ProductItem = { id: string; name: string };
+type PostItem = Post & { productId: string | null; views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
 
 const UPLOAD_PAGES: Record<Platform, string> = {
   youtube: 'https://studio.youtube.com',
@@ -216,14 +217,17 @@ function PostForm({ render, accounts, onClose }: { render: RenderItem; accounts:
   );
 }
 
-function PostRow({ p }: { p: PostItem }) {
+function PostRow({ p, products }: { p: PostItem; products: ProductItem[] }) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const caption = [p.title, p.description, p.hashtags.join(' ')].filter(Boolean).join('\n\n');
+  const [shopError, setShopError] = useState<string | null>(null);
   const act = async (body: object) => {
-    await fetch(`/api/posts/${p.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(`/api/posts/${p.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok && 'productId' in body) setShopError(((await res.json()) as { error: string }).error);
+    else setShopError(null);
     router.refresh();
   };
   return (
@@ -241,6 +245,27 @@ function PostRow({ p }: { p: PostItem }) {
           {p.aiLabel ? <ShieldAlert size={12} className="text-warn" aria-label={t('pub.aiLabel')} /> : null}
         </div>
         {p.status === 'failed' && p.error ? <p className="mt-1 line-clamp-2 text-xs text-danger">{p.error}</p> : null}
+        {p.platform === 'tiktok' && products.length && p.status !== 'failed' ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-2">
+              <ShoppingBag size={12} aria-hidden /> {t('shop.onPost')}
+              <select
+                value={p.productId ?? ''}
+                onChange={(e) => void act({ action: 'product', productId: e.target.value || null })}
+                className="rounded-lg border border-line bg-card px-2 py-1 text-xs outline-none focus:border-primary"
+              >
+                <option value="">{t('shop.none')}</option>
+                {products.map((pr) => (
+                  <option key={pr.id} value={pr.id}>
+                    {pr.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {p.productId && p.status === 'manual_required' ? <span className="text-warn">{t('shop.postSteps')}</span> : null}
+            {shopError ? <span role="alert" className="text-danger">{t(`shop.err.${shopError}` as never)}</span> : null}
+          </div>
+        ) : null}
         {p.status === 'published' ? <RetentionPanel postId={p.id} retention={p.retention} diagnosis={p.diagnosis} /> : null}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -293,7 +318,7 @@ function PostRow({ p }: { p: PostItem }) {
   );
 }
 
-export function PublishClient({ renders, posts, accounts }: { renders: RenderItem[]; posts: PostItem[]; accounts: Account[] }) {
+export function PublishClient({ renders, posts, accounts, products }: { renders: RenderItem[]; posts: PostItem[]; accounts: Account[]; products: ProductItem[] }) {
   const t = useT();
   const [form, setForm] = useState<RenderItem | null>(null);
   return (
@@ -328,7 +353,7 @@ export function PublishClient({ renders, posts, accounts }: { renders: RenderIte
         <h2 id="posts-h" className="label mb-3">
           {t('pub.posts')}
         </h2>
-        {posts.length === 0 ? <p className="panel p-6 text-sm text-muted">{t('pub.posts.empty')}</p> : <ul className="space-y-3">{posts.map((p) => <PostRow key={p.id} p={p} />)}</ul>}
+        {posts.length === 0 ? <p className="panel p-6 text-sm text-muted">{t('pub.posts.empty')}</p> : <ul className="space-y-3">{posts.map((p) => <PostRow key={p.id} p={p} products={products} />)}</ul>}
       </section>
       {form ? <PostForm render={form} accounts={accounts} onClose={() => setForm(null)} /> : null}
     </div>

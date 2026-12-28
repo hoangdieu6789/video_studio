@@ -23,12 +23,12 @@ export default async function PublishPage() {
     const tl = s.projects.get(p.projectId)?.timeline;
     const durationS = tl ? projectDurationFrames(tl) / tl.fps : 0;
     const diagnosis = r ? diagnose({ durationS, curve: r.curve ?? [], swipePct: r.swipePct ?? null }) : null;
-    return { ...p, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—', retention: r, diagnosis };
+    return { ...p, productId: s.shop.productOf(p.id)?.id ?? null, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—', retention: r, diagnosis };
   });
   return (
     <Page>
       <PageHeader title={t('pub.title')} subtitle={t('pub.subtitle')} />
-      <PublishClient renders={renders} posts={posts} accounts={s.accounts.list()} />
+      <PublishClient renders={renders} posts={posts} accounts={s.accounts.list()} products={s.shop.products.list().map((x) => ({ id: x.id, name: x.name }))} />
     </Page>
   );
 }

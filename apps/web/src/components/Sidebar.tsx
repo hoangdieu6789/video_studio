@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Clapperboard, Film, FolderOpen, Gem, Images, Languages, LayoutDashboard, Moon, Send, Settings, Sparkles, Sun } from 'lucide-react';
+import { Clapperboard, Film, FolderOpen, Gem, ShoppingBag, Images, Languages, LayoutDashboard, Moon, Send, Settings, Sparkles, Sun } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { LOCALE_COOKIE } from '@/lib/i18n/translate';
 import { THEME_COOKIE, type Theme } from '@/lib/theme';
@@ -14,6 +14,7 @@ const NAV: { href: string; key: MessageKey; icon: typeof LayoutDashboard; soon?:
   { href: '/create', key: 'nav.create', icon: Sparkles },
   { href: '/moments', key: 'nav.moments', icon: Gem },
   { href: '/compile', key: 'nav.compile', icon: Film },
+  { href: '/shop', key: 'nav.shop', icon: ShoppingBag },
   { href: '/library', key: 'nav.library', icon: Images },
   { href: '/projects', key: 'nav.projects', icon: FolderOpen },
   { href: '/publish', key: 'nav.publish', icon: Send },
