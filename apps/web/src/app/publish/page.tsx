@@ -1,3 +1,5 @@
+import { diagnose } from '@vs/core';
+import { projectDurationFrames } from '@vs/timeline';
 import { Page, PageHeader } from '@/components/ui';
 import { PublishClient } from '@/components/PublishClient';
 import { getT, store } from '@/lib/server';
@@ -15,7 +17,14 @@ export default async function PublishPage() {
     lang: s.projects.get(r.projectId)?.timeline.captions?.lang ?? 'en',
   }));
   const latest = new Map(s.metrics.latest().map((m) => [m.postId, m.views]));
-  const posts = s.posts.list().map((p) => ({ ...p, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—' }));
+  const ret = s.retention.all();
+  const posts = s.posts.list().map((p) => {
+    const r = ret[p.id] ?? null;
+    const tl = s.projects.get(p.projectId)?.timeline;
+    const durationS = tl ? projectDurationFrames(tl) / tl.fps : 0;
+    const diagnosis = r ? diagnose({ durationS, curve: r.curve ?? [], swipePct: r.swipePct ?? null }) : null;
+    return { ...p, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—', retention: r, diagnosis };
+  });
   return (
     <Page>
       <PageHeader title={t('pub.title')} subtitle={t('pub.subtitle')} />

@@ -103,3 +103,14 @@ describe('buildIdeaPrompt', () => {
     expect(s).not.toContain('2020-12');
   });
 });
+
+describe('lessons in prompts', () => {
+  const lessonsIn = ['Style funny kept 92% average view vs clean 48%. Prefer funny.'];
+  it('adds what worked on this channel to plan and idea prompts', () => {
+    expect(buildPlanPrompt({ brief: 'x', lang: 'en', count: 2, assets, transcripts, lessons: lessonsIn })).toContain('Prefer funny');
+    expect(buildIdeaPrompt({ idea: 'x', lang: 'en', seconds: 15, style: 'clean', assets, transcripts, lessons: lessonsIn })).toMatch(/own past videos[\s\S]*Prefer funny/);
+  });
+  it('says nothing about lessons when there are none', () => {
+    expect(buildPlanPrompt({ brief: 'x', lang: 'en', count: 2, assets, transcripts })).not.toMatch(/past videos/);
+  });
+});

@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Copy, Download, ExternalLink, Loader2, Plus, RotateCcw, Send, ShieldAlert, Trash2, X } from 'lucide-react';
-import type { Account, Post, RenderRow } from '@vs/core';
+import type { Account, Post, RenderRow, Retention, RetentionIssue } from '@vs/core';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { formatCompact, formatDuration } from '@/lib/format';
+import { RetentionPanel } from './RetentionPanel';
 
 type Platform = Post['platform'];
 type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi' };
-type PostItem = Post & { views: number | null; projectName: string };
+type PostItem = Post & { views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
 
 const UPLOAD_PAGES: Record<Platform, string> = {
   youtube: 'https://studio.youtube.com',
@@ -240,6 +241,7 @@ function PostRow({ p }: { p: PostItem }) {
           {p.aiLabel ? <ShieldAlert size={12} className="text-warn" aria-label={t('pub.aiLabel')} /> : null}
         </div>
         {p.status === 'failed' && p.error ? <p className="mt-1 line-clamp-2 text-xs text-danger">{p.error}</p> : null}
+        {p.status === 'published' ? <RetentionPanel postId={p.id} retention={p.retention} diagnosis={p.diagnosis} /> : null}
       </div>
       <div className="flex flex-wrap gap-2">
         {p.status === 'manual_required' ? (

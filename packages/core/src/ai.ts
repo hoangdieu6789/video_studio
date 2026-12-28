@@ -55,12 +55,19 @@ function clipList(assets: PromptAsset[], transcripts: Record<string, CaptionWord
     .join('\n');
 }
 
+/** Lessons from the creator's own past videos (retention numbers), or nothing. */
+function lessonBlock(lessons?: string[]): string {
+  if (!lessons?.length) return '';
+  return `\nWhat worked on the creator's own past videos (use it, but keep each video new):\n${lessons.map((l) => `- ${l}`).join('\n')}\n`;
+}
+
 export function buildPlanPrompt(input: {
   brief: string;
   lang: 'vi' | 'en';
   count: number;
   assets: PromptAsset[];
   transcripts: Record<string, CaptionWord[]>;
+  lessons?: string[];
 }): string {
   const clips = clipList(input.assets, input.transcripts);
   return `You are a short-video editor for TikTok, YouTube Shorts and Reels (vertical 9:16).
@@ -70,7 +77,7 @@ Clips (times are in the clip's own time):
 ${clips}
 
 What the creator wants: ${input.brief.trim() || 'a fun, engaging short video'}
-
+${lessonBlock(input.lessons)}
 Rules:
 - Return ${input.count} different plans (different style and story angle each), as {"plans": [...]}.
 - style is one of: ${STYLE_IDS.join(', ')}. effect per segment is one of: ${PLAN_EFFECTS.join(', ')}.
@@ -123,6 +130,7 @@ export function buildIdeaPrompt(input: {
   style: StyleId;
   assets: PromptAsset[];
   transcripts: Record<string, CaptionWord[]>;
+  lessons?: string[];
 }): string {
   return `You are a short-video writer and editor for TikTok, YouTube Shorts and Reels (vertical 9:16).
 Turn the creator's idea into one finished short video made from their own footage.
@@ -131,7 +139,7 @@ Idea: ${input.idea.trim()}
 
 Footage you can use (look at the frame images with the Read tool; times are in each clip's own time):
 ${clipList(input.assets, input.transcripts)}
-
+${lessonBlock(input.lessons)}
 Write:
 - script: the voice-over, in ${LANG_NAME[input.lang]}, about ${input.seconds} s long (about ${input.seconds * CHARS_PER_SECOND} characters). Spoken style, short sentences, a strong first line. You may add [cười] or [thở dài] for a laugh or a sigh (Vietnamese only).
 - hook: on-screen text for the first seconds (max 8 words), in ${LANG_NAME[input.lang]}. title in ${LANG_NAME[input.lang]}.

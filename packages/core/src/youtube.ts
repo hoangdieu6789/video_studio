@@ -152,19 +152,22 @@ export async function myChannel(f: typeof fetch, accessToken: string): Promise<{
   return { id: c.id, title: c.snippet.title, subscribers: Number(c.statistics.subscriberCount ?? 0), views: Number(c.statistics.viewCount ?? 0) };
 }
 
-export function analyticsUrl(q: { startDate: string; endDate: string; metrics: string[]; dimensions?: string[] }): string {
+export function analyticsUrl(q: { startDate: string; endDate: string; metrics: string[]; dimensions?: string[]; filters?: string; sort?: string; maxResults?: number }): string {
   const u = new URL('https://youtubeanalytics.googleapis.com/v2/reports');
   u.searchParams.set('ids', 'channel==MINE');
   u.searchParams.set('startDate', q.startDate);
   u.searchParams.set('endDate', q.endDate);
   u.searchParams.set('metrics', q.metrics.join(','));
   if (q.dimensions?.length) u.searchParams.set('dimensions', q.dimensions.join(','));
+  if (q.filters) u.searchParams.set('filters', q.filters);
+  if (q.sort) u.searchParams.set('sort', q.sort);
+  if (q.maxResults) u.searchParams.set('maxResults', String(q.maxResults));
   return u.toString();
 }
 
-export async function analytics(f: typeof fetch, accessToken: string, q: Parameters<typeof analyticsUrl>[0]): Promise<{ rows?: unknown[][] }> {
+export async function analytics(f: typeof fetch, accessToken: string, q: Parameters<typeof analyticsUrl>[0]): Promise<{ columnHeaders?: { name: string }[]; rows?: unknown[][] }> {
   const res = await check(await f(analyticsUrl(q), { headers: { Authorization: `Bearer ${accessToken}` } }), 'YouTube Analytics');
-  return res.json() as Promise<{ rows?: unknown[][] }>;
+  return res.json() as Promise<{ columnHeaders?: { name: string }[]; rows?: unknown[][] }>;
 }
 
 /** `estimatedRevenue` by day. Only works for monetized channels (else the API returns an error). */

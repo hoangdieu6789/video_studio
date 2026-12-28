@@ -34,12 +34,12 @@ function setupPost(platform: 'youtube' | 'tiktok' = 'youtube', tokens: Record<st
   return { post, acc };
 }
 
-function fakeGoogle(routes: Record<string, (init?: RequestInit) => Response>) {
+function fakeGoogle(routes: Record<string, (init?: RequestInit, url?: URL) => Response>) {
   const calls: string[] = [];
   const f = async (url: string | URL, init?: RequestInit) => {
     const u = String(url);
     calls.push(`${init?.method ?? 'GET'} ${u.split('?')[0]}`);
-    for (const [prefix, h] of Object.entries(routes)) if (u.startsWith(prefix)) return h(init);
+    for (const [prefix, h] of Object.entries(routes)) if (u.startsWith(prefix)) return h(init, new URL(u));
     return new Response('no route ' + u, { status: 404 });
   };
   return { calls, f: f as typeof fetch };
@@ -118,6 +118,30 @@ describe('syncStats', () => {
     expect(store.metrics.latest()[0]).toMatchObject({ postId: post.id, views: 1500, likes: 80 });
     expect(store.channels.history(acc.id).at(-1)).toMatchObject({ subscribers: 321 });
     expect(r.accounts).toBe(1);
+  });
+
+  it('saves per-video retention: average view %, subs gained and the retention curve', async () => {
+    const { post } = setupPost();
+    store.posts.update(post.id, { status: 'published', remoteId: 'vid9', publishedAt: new Date(NOW - 3 * 864e5).toISOString() });
+    const g = fakeGoogle({
+      'https://www.googleapis.com/youtube/v3/videos': () => Response.json({ items: [] }),
+      'https://www.googleapis.com/youtube/v3/channels': () => Response.json({ items: [{ id: 'UC1', snippet: { title: 'x' }, statistics: {} }] }),
+      'https://youtubeanalytics.googleapis.com/v2/reports': (_init, url) => {
+        const dims = url!.searchParams.get('dimensions');
+        if (dims === 'video')
+          return Response.json({
+            columnHeaders: ['video', 'views', 'averageViewDuration', 'averageViewPercentage', 'subscribersGained', 'shares'].map((name) => ({ name })),
+            rows: [['vid9', 900, 12, 84.2, 5, 2]],
+          });
+        if (dims === 'elapsedVideoTimeRatio') {
+          expect(url!.searchParams.get('filters')).toBe('video==vid9');
+          return Response.json({ rows: [[0.01, 1.05], [0.5, 0.8], [1, 0.6]] });
+        }
+        return Response.json({ rows: [] });
+      },
+    });
+    await syncStats({ store, fetch: g.f, google, now: () => NOW });
+    expect(store.retention.get(post.id)).toMatchObject({ avgViewPct: 84.2, avgViewSeconds: 12, subsGained: 5, shares: 2, curve: [[0.01, 1.05], [0.5, 0.8], [1, 0.6]] });
   });
 
   it('keeps going when revenue is not available (channel not monetized yet)', async () => {
