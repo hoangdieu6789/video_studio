@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildIdeaPrompt, buildMomentsPrompt, momentsJsonSchema, MomentLabelsSchema, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
+import { buildHooksPrompt, hooksJsonSchema, HookIdeasSchema, buildIdeaPrompt, buildMomentsPrompt, momentsJsonSchema, MomentLabelsSchema, ideaJsonSchema, buildPlanPrompt, buildChatPrompt, claudeArgs, parseClaudeAuth, parseClaudeOutput, planJsonSchema, chatJsonSchema, ClaudeLoginError } from './ai.ts';
 import { createProject } from '@vs/timeline';
 
 const assets = [
@@ -137,5 +137,23 @@ describe('buildMomentsPrompt', () => {
     expect(s).toContain('"funny"');
     expect(MomentLabelsSchema.safeParse({ moments: [{ index: 0, label: 'funny', title: 'Cat jumps', hookScore: 8 }] }).success).toBe(true);
     expect(MomentLabelsSchema.safeParse({ moments: [{ index: 0, label: 'sad', title: 'x', hookScore: 8 }] }).success).toBe(false);
+  });
+});
+
+describe('buildHooksPrompt', () => {
+  const p = buildHooksPrompt({ title: 'Cat steals fish', speech: 'Look at him! He took the fish', style: 'funny', lang: 'vi', current: 'Wait', lessons: ['Strong: "X" (95% viewed, hook "He did NOT see this coming").'] });
+  it('asks for 3 different short hooks in the video language, using what worked before', () => {
+    expect(p).toContain('Cat steals fish');
+    expect(p).toContain('Look at him!');
+    expect(p).toMatch(/3/);
+    expect(p).toMatch(/7 words/);
+    expect(p).toMatch(/Vietnamese/);
+    expect(p).toContain('He did NOT see this coming');
+    expect(p).toContain('"Wait"');
+  });
+  it('schema needs exactly 3 hooks of up to 60 characters', () => {
+    expect(HookIdeasSchema.safeParse({ hooks: ['a', 'b', 'c'] }).success).toBe(true);
+    expect(HookIdeasSchema.safeParse({ hooks: ['a', 'b'] }).success).toBe(false);
+    expect(JSON.stringify(hooksJsonSchema())).toContain('"hooks"');
   });
 });

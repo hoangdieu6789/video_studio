@@ -47,7 +47,7 @@ describe('findMoments', () => {
     { text: 'ơi!', startMs: 9_800, endMs: 10_100 },
   ];
 
-  it('finds the burst and the laugh, best first, 3-12 s long, not overlapping', () => {
+  it('finds the burst and the laugh, best first, 5-12 s long, not overlapping', () => {
     const m = findMoments({ loud, motion, words, windowMs: 500, durationMs: 30_000 });
     expect(m.length).toBe(2);
     expect(m[0]!.startMs).toBeLessThanOrEqual(9_400);
@@ -55,7 +55,7 @@ describe('findMoments', () => {
     expect(m[0]!.reasons).toEqual(expect.arrayContaining(['loud', 'motion']));
     expect(m[1]!.reasons).toContain('laugh');
     for (const x of m) {
-      expect(x.endMs - x.startMs).toBeGreaterThanOrEqual(3000);
+      expect(x.endMs - x.startMs).toBeGreaterThanOrEqual(5000);
       expect(x.endMs - x.startMs).toBeLessThanOrEqual(12_000);
       expect(x.score).toBeGreaterThan(0);
       expect(x.score).toBeLessThanOrEqual(100);

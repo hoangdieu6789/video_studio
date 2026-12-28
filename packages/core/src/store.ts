@@ -40,7 +40,7 @@ export interface ProjectRow {
 }
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
-export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea' | 'moments';
+export type JobType = 'ingest' | 'render' | 'transcribe' | 'plan' | 'chat' | 'publish' | 'stats' | 'voiceover' | 'voiceclone' | 'idea' | 'moments' | 'hooks';
 
 export interface Job {
   id: string;
