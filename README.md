@@ -40,6 +40,10 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Music**: add a music file, set the volume; it loops to fill the video, fades in and out, and
   dips automatically while someone speaks. The credit you type (e.g. CC BY) goes into post
   descriptions. Use only music you may use for money (YouTube Audio Library, Pixabay, CC BY, your own).
+- **Do this next** (top of the dashboard): up to 3 steps for today, each with a reason and one
+  button (start the worker, post the newest finished video, add a product, add numbers, update
+  followers, make a video from a moment, film more). "Start the engine" starts the worker from the
+  app, no Terminal needed (logs in `<data>/logs/worker.log`).
 - **TikTok Shop**: keep TikTok Shop products (link, price, commission %), see your cart access
   (links only under 200 followers, up to 7 shoppable videos a week at 200-999, full affiliate from
   1,000 + age 18 + CCCD check), put a product on a TikTok post (the caption gets the cart line, an
