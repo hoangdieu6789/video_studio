@@ -7,6 +7,7 @@ import type { Health } from '@/lib/health-types';
 import { useT } from '@/lib/i18n/client';
 import { useLive } from '@/lib/live';
 import { ProgressBar } from './ui';
+import { StartWorkerButton } from './StartWorkerButton';
 
 export function StatusPanel({ initialHealth, initialJobs }: { initialHealth: Health; initialJobs: Job[] }) {
   const t = useT();
@@ -66,9 +67,15 @@ export function StatusPanel({ initialHealth, initialJobs }: { initialHealth: Hea
               <CircleAlert size={16} className={c.optional ? 'text-muted' : 'text-warn'} aria-hidden />
             )}
             <span>{t(c.key)}</span>
-            <span className="ml-auto text-xs text-muted">
-              {c.ok ? t('health.ok') : c.optional ? t('health.optional') : (c.hint ?? t('health.missing'))}
-            </span>
+            {c.key === 'health.worker' && !c.ok ? (
+              <span className="ml-auto">
+                <StartWorkerButton small />
+              </span>
+            ) : (
+              <span className="ml-auto text-xs text-muted">
+                {c.ok ? t('health.ok') : c.optional ? t('health.optional') : (c.hint ?? t('health.missing'))}
+              </span>
+            )}
           </li>
         ))}
       </ul>

@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { AlertTriangle, CircleDollarSign, Clapperboard, Eye, Landmark, Plus, Sparkles, TrendingUp, Upload, UserPlus, Wallet } from 'lucide-react';
-import { goalProgress, moneyMilestones, perHour, summarize } from '@vs/core';
+import { goalProgress, moneyMilestones, nextSteps, perHour, shopAccess, shoppableLeft, summarize } from '@vs/core';
 import { Page, PageHeader, ProgressBar } from '@/components/ui';
 import { MoneyMilestones } from '@/components/MoneyMilestones';
 import { PerHourCard } from '@/components/PerHourCard';
+import { NextStepCard } from '@/components/NextStepCard';
+import { buildNextState } from '@/lib/next-state';
 import { StatusPanel } from '@/components/StatusPanel';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { setupSteps } from '@/lib/setup';
@@ -73,6 +75,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     accounts: s.accounts.list().length,
     posts: s.posts.list({ limit: 1 }).length,
   });
+  const access = shopAccess(tiktok?.followers ?? null);
+  const steps = nextSteps(
+    buildNextState({
+      now,
+      workerOnline: health.worker,
+      clips: s.assets.list().filter((a) => a.origin === 'import').length,
+      renders: s.renders.list(),
+      posts: s.posts.list({ limit: 1000 }),
+      projectNames: projects,
+      youtubeConnected: Boolean(yt),
+      shop: { level: access.level, left: shoppableLeft(access, s.shop.attachedTimes(), now), products: s.shop.products.list().length },
+      unusedMoments: s.moments.list().filter((m) => !m.projectId).length,
+      followersDay: tiktok?.day ?? null,
+      measured: new Set([...s.metrics.latest().map((m) => m.postId), ...Object.keys(s.retention.all())]),
+    }),
+  );
   const k = summary.kpis;
   // Work time and posts of the same period; profit is the period's profit after tax.
   const since = now - periodDays * 864e5;
@@ -120,6 +138,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           </>
         }
       />
+
+      <NextStepCard steps={steps} t={t} />
 
       <SetupChecklist setup={setup} t={t} />
 
