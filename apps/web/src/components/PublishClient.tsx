@@ -11,7 +11,7 @@ import { RetentionPanel } from './RetentionPanel';
 type Platform = Post['platform'];
 type RenderItem = RenderRow & { projectName: string; lang: 'en' | 'vi' };
 type ProductItem = { id: string; name: string };
-type PostItem = Post & { productId: string | null; views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
+type PostItem = Post & { productId: string | null; sales: { units: number; commissionVnd: number } | null; views: number | null; projectName: string; retention: Retention | null; diagnosis: { issue: RetentionIssue; dropAtS: number | null } | null };
 
 const UPLOAD_PAGES: Record<Platform, string> = {
   youtube: 'https://studio.youtube.com',
@@ -217,6 +217,41 @@ function PostForm({ render, accounts, onClose }: { render: RenderItem; accounts:
   );
 }
 
+/** Units sold by this video (typed in from TikTok Shop); commission is estimated from the product. */
+function SalesInput({ postId, sales }: { postId: string; sales: PostItem['sales'] }) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  const [units, setUnits] = useState('');
+  const vnd = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
+  return (
+    <span className="flex items-center gap-2">
+      {sales ? <span className="tabular-nums">{t('shop.postSold', { n: sales.units, vnd: vnd(sales.commissionVnd) })}</span> : null}
+      <input
+        type="number"
+        min={1}
+        value={units}
+        onChange={(e) => setUnits(e.target.value)}
+        placeholder={t('shop.units')}
+        aria-label={t('shop.units')}
+        className="w-24 rounded-lg border border-line bg-card px-2 py-1 text-xs outline-none focus:border-primary"
+      />
+      <button
+        type="button"
+        className="btn-ghost min-h-8 px-2 text-xs"
+        disabled={!Number(units)}
+        onClick={async () => {
+          await fetch('/api/shop/sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ postId, units: Number(units) }) });
+          setUnits('');
+          router.refresh();
+        }}
+      >
+        {t('shop.record')}
+      </button>
+    </span>
+  );
+}
+
 function PostRow({ p, products }: { p: PostItem; products: ProductItem[] }) {
   const t = useT();
   const locale = useLocale();
@@ -263,6 +298,7 @@ function PostRow({ p, products }: { p: PostItem; products: ProductItem[] }) {
               </select>
             </label>
             {p.productId && p.status === 'manual_required' ? <span className="text-warn">{t('shop.postSteps')}</span> : null}
+            {p.productId && p.status === 'published' ? <SalesInput postId={p.id} sales={p.sales} /> : null}
             {shopError ? <span role="alert" className="text-danger">{t(`shop.err.${shopError}` as never)}</span> : null}
           </div>
         ) : null}

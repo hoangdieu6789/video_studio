@@ -2,7 +2,7 @@ import { diagnose } from '@vs/core';
 import { projectDurationFrames } from '@vs/timeline';
 import { Page, PageHeader } from '@/components/ui';
 import { PublishClient } from '@/components/PublishClient';
-import { getT, store } from '@/lib/server';
+import { config, getT, store } from '@/lib/server';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Publish' };
@@ -18,12 +18,13 @@ export default async function PublishPage() {
   }));
   const latest = new Map(s.metrics.latest().map((m) => [m.postId, m.views]));
   const ret = s.retention.all();
+  const sales = s.shop.byPost(config.usdVnd);
   const posts = s.posts.list().map((p) => {
     const r = ret[p.id] ?? null;
     const tl = s.projects.get(p.projectId)?.timeline;
     const durationS = tl ? projectDurationFrames(tl) / tl.fps : 0;
     const diagnosis = r ? diagnose({ durationS, curve: r.curve ?? [], swipePct: r.swipePct ?? null }) : null;
-    return { ...p, productId: s.shop.productOf(p.id)?.id ?? null, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—', retention: r, diagnosis };
+    return { ...p, productId: s.shop.productOf(p.id)?.id ?? null, sales: sales[p.id] ?? null, views: latest.get(p.id) ?? null, projectName: names.get(p.projectId) ?? '—', retention: r, diagnosis };
   });
   return (
     <Page>

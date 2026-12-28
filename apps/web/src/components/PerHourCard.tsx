@@ -7,7 +7,19 @@ import { ProgressBar } from './ui';
 type T = (k: MessageKey, v?: Record<string, string | number>) => string;
 
 /** Money and views per hour of editing, and which kind of video pays back the time best. */
-export function PerHourCard({ data, t, locale, labelFor }: { data: PerHour; t: T; locale: string; labelFor: (kind: 'style' | 'lang' | 'platform', key: string) => string }) {
+export function PerHourCard({
+  data,
+  t,
+  locale,
+  labelFor,
+  titleOf,
+}: {
+  data: PerHour;
+  t: T;
+  locale: string;
+  labelFor: (kind: 'style' | 'lang' | 'platform', key: string) => string;
+  titleOf: (postId: string) => string;
+}) {
   const money = (n: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n);
   const hours = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
   const groups: { kind: 'style' | 'lang' | 'platform'; title: string; rows: HourGroup[] }[] = [
@@ -60,7 +72,10 @@ export function PerHourCard({ data, t, locale, labelFor }: { data: PerHour; t: T
                         <li key={r.key} className="text-sm">
                           <div className="mb-1 flex justify-between gap-2">
                             <span className="truncate">{labelFor(g.kind, r.key)}</span>
-                            <span className="shrink-0 text-xs tabular-nums text-muted">{t('perhour.row', { n: formatCompact(r.viewsPerHour, locale), h: hours(r.hours) })}</span>
+                            <span className="shrink-0 text-xs tabular-nums text-muted">
+                              {t('perhour.row', { n: formatCompact(r.viewsPerHour, locale), h: hours(r.hours) })}
+                              {r.earnedPerHour > 0 ? <span className="ml-1 text-ok">· {money(r.earnedPerHour)}/h</span> : null}
+                            </span>
                           </div>
                           <ProgressBar value={r.viewsPerHour / max} label={labelFor(g.kind, r.key)} />
                         </li>
@@ -71,6 +86,19 @@ export function PerHourCard({ data, t, locale, labelFor }: { data: PerHour; t: T
               );
             })}
           </div>
+          {data.topEarners.length ? (
+            <div className="mt-5">
+              <h3 className="label mb-2">{t('perhour.topEarners')}</h3>
+              <ul className="space-y-1 text-sm">
+                {data.topEarners.map((e) => (
+                  <li key={e.postId} className="flex justify-between gap-3">
+                    <span className="truncate">{titleOf(e.postId)}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{t('perhour.earnerRow', { usd: money(e.earnedUsd), h: hours(e.hours), rate: money(e.perHour) })}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {data.unpostedHours > 0 ? <p className="mt-4 text-xs text-warn">{t('perhour.unposted', { h: hours(data.unpostedHours) })}</p> : null}
         </>
       )}

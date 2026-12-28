@@ -95,6 +95,13 @@ export function shopRepo(db: DatabaseSync, money: { add(e: Omit<MoneyEntry, 'id'
       const name = products.get(s.productId)?.name ?? s.productId;
       money.add({ kind: 'revenue', source: 'tiktok_shop', amountUsd: Math.round((s.commissionVnd / usdVnd) * 100) / 100, date: s.date, note: `${name} × ${s.units}` });
     },
+    /** Units and commission per post (sales typed in for a video). */
+    byPost(usdVnd: number): Record<string, { units: number; commissionVnd: number; usd: number }> {
+      const rows = db.prepare('SELECT post_id, SUM(units) u, SUM(commission_vnd) c FROM shop_sales WHERE post_id IS NOT NULL GROUP BY post_id').all() as Row[];
+      return Object.fromEntries(
+        rows.map((r) => [r.post_id as string, { units: r.u as number, commissionVnd: r.c as number, usd: Math.round(((r.c as number) / usdVnd) * 100) / 100 }]),
+      );
+    },
     totals(): { productId: string; units: number; commissionVnd: number }[] {
       return (db.prepare('SELECT product_id, SUM(units) u, SUM(commission_vnd) c FROM shop_sales GROUP BY product_id ORDER BY c DESC').all() as Row[]).map((r) => ({
         productId: r.product_id as string,

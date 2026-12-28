@@ -57,8 +57,8 @@ describe('perHour', () => {
   it('splits a project\u2019s time between its posts and compares groups by views per hour', () => {
     // A: 1 h split over 2 posts; B: 0.5 h
     expect(r.byPlatform).toEqual([
-      { key: 'youtube', hours: 1, views: 3500, viewsPerHour: 3500 },
-      { key: 'tiktok', hours: 0.5, views: 1000, viewsPerHour: 2000 },
+      { key: 'youtube', hours: 1, views: 3500, viewsPerHour: 3500, earnedPerHour: 0 },
+      { key: 'tiktok', hours: 0.5, views: 1000, viewsPerHour: 2000, earnedPerHour: 0 },
     ]);
     expect(r.byStyle.map((g) => [g.key, g.viewsPerHour])).toEqual([
       ['funny', 4000],
@@ -86,5 +86,33 @@ describe('perHour', () => {
     expect(r.bestStyle).toBe('funny');
     const one = perHour({ posts: [post('x', 'X')], views: { x: 900 }, workSeconds: { X: 3600 }, styleOf: () => 'clean', profit: 0 });
     expect(one.bestStyle).toBeNull();
+  });
+});
+
+describe('perHour with shop earnings', () => {
+  it('adds money per hour of work to each group when posts earned commission', () => {
+    const posts = [post('a', 'A', { platform: 'tiktok' }), post('b', 'B', { platform: 'tiktok' }), post('c', 'C', { platform: 'youtube' })];
+    const r = perHour({
+      posts,
+      views: { a: 1000, b: 1000, c: 1000 },
+      workSeconds: { A: 1800, B: 1800, C: 1800 },
+      styleOf: (p) => (p.projectId === 'A' ? 'funny' : 'clean'),
+      profit: 0,
+      earnedUsd: { a: 6, b: 1.5 },
+    });
+    expect(r.byPlatform.map((g) => [g.key, g.earnedPerHour])).toEqual([
+      ['tiktok', 7.5],
+      ['youtube', 0],
+    ]);
+    expect(r.byStyle.find((g) => g.key === 'funny')!.earnedPerHour).toBe(12);
+    expect(r.topEarners).toEqual([
+      { postId: 'a', earnedUsd: 6, hours: 0.5, perHour: 12 },
+      { postId: 'b', earnedUsd: 1.5, hours: 0.5, perHour: 3 },
+    ]);
+  });
+  it('has no earnings fields set when nothing was sold', () => {
+    const r = perHour({ posts: [post('a', 'A')], views: { a: 1 }, workSeconds: { A: 3600 }, styleOf: () => 'clean', profit: 0 });
+    expect(r.byStyle[0]!.earnedPerHour).toBe(0);
+    expect(r.topEarners).toEqual([]);
   });
 });

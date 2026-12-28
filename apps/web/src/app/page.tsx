@@ -8,7 +8,7 @@ import { StatusPanel } from '@/components/StatusPanel';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { setupSteps } from '@/lib/setup';
 import { checkHealth } from '@/lib/health';
-import { getT, store } from '@/lib/server';
+import { config, getT, store } from '@/lib/server';
 import { formatCompact, formatDuration } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -82,7 +82,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     workSeconds: s.workTime.byProject(isoDay(since)),
     styleOf: (p) => styles.get(p.renderId) ?? 'clean',
     profit: k.profit,
+    earnedUsd: Object.fromEntries(Object.entries(s.shop.byPost(config.usdVnd)).map(([id, v]) => [id, v.usd])),
   });
+  const postTitles = new Map(s.posts.list({ limit: 1000 }).map((p) => [p.id, p.title]));
   const labelFor = (kind: 'style' | 'lang' | 'platform', key: string) =>
     kind === 'style' ? t(`style.${key}` as never) : kind === 'lang' ? (key === 'vi' ? 'Tiếng Việt' : 'English') : (PLATFORM_NAME[key] ?? key);
   const kpis = [
@@ -159,7 +161,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         ) : null}
       </section>
 
-      <PerHourCard data={work} t={t} locale={locale} labelFor={labelFor} />
+      <PerHourCard data={work} t={t} locale={locale} labelFor={labelFor} titleOf={(id) => postTitles.get(id) ?? '—'} />
 
       <MoneyMilestones milestones={milestones} tiktok={tiktok?.followers ?? null} t={t} />
 
