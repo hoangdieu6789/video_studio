@@ -1,18 +1,18 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
-import { speechFrames, type Project, type TextItem, type VisualItem } from '@vs/timeline';
+import { narrationFrames, speechFrames, type Project, type TextItem, type VisualItem } from '@vs/timeline';
 import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import '@fontsource/be-vietnam-pro/900.css';
 import '@fontsource/roboto-mono/500.css';
-import { audioVolume, coverObjectPosition, loopSegments, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
+import { audioVolume, coverObjectPosition, duckFactor, loopSegments, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
 import { Captions } from './Captions.tsx';
 import { SecurityOverlay, Vignette } from './overlays.tsx';
 import type { RenderProps } from './props.ts';
 
 export const FONT = "'Be Vietnam Pro', system-ui, sans-serif";
 
-function Visual({ item, src }: { item: VisualItem; src: string }) {
+function Visual({ item, src, duck }: { item: VisualItem; src: string; duck: [number, number][] }) {
   const f = useCurrentFrame();
   const { width } = useVideoConfig();
   const t = visualTransform(item, f);
@@ -34,7 +34,13 @@ function Visual({ item, src }: { item: VisualItem; src: string }) {
     >
       <AbsoluteFill style={{ transform: `translate(${t.x}%, ${t.y}%) scale(${t.scale}) rotate(${t.rotate}deg)` }}>
         {item.type === 'video' ? (
-          <OffthreadVideo src={src} trimBefore={item.trimInFrame} playbackRate={playbackRate(item)} volume={item.volume} style={style} />
+          <OffthreadVideo
+            src={src}
+            trimBefore={item.trimInFrame}
+            playbackRate={playbackRate(item)}
+            volume={duck.length ? (fr) => item.volume * duckFactor(item.startFrame + fr, duck) : item.volume}
+            style={style}
+          />
         ) : (
           <Img src={src} style={style} />
         )}
@@ -82,6 +88,7 @@ export function Main({ project, assets }: RenderProps) {
   const overlayTracks = project.tracks.filter((t) => t.kind === 'overlay');
   const audioTracks = project.tracks.filter((t) => t.kind === 'audio');
   const speech = speechFrames(project);
+  const narration = narrationFrames(project);
   return (
     <AbsoluteFill style={{ backgroundColor: 'black', fontFamily: FONT }}>
       <AbsoluteFill style={{ filter: grade.filter === 'none' ? undefined : grade.filter }}>
@@ -89,7 +96,7 @@ export function Main({ project, assets }: RenderProps) {
           t.items.map((i) =>
             i.type === 'video' || i.type === 'image' ? (
               <Sequence key={i.id} from={i.startFrame} durationInFrames={i.durationFrames} name={i.id}>
-                <Visual item={i} src={assets[i.assetId]!.url} />
+                <Visual item={i} src={assets[i.assetId]!.url} duck={narration} />
               </Sequence>
             ) : null,
           ),

@@ -121,17 +121,18 @@ export function audioVolume(item: AudioItem, f: number, speech: [number, number]
   let v = item.volume;
   if (item.fadeInFrames > 0) v *= clamp01(f / item.fadeInFrames);
   if (item.fadeOutFrames > 0) v *= clamp01((item.durationFrames - 1 - f) / item.fadeOutFrames);
-  if (item.duckUnderSpeech && speech.length) {
-    const t = item.startFrame + f;
-    // 1 inside speech, ramping down to 0 within DUCK_RAMP frames outside it.
-    let near = 0;
-    for (const [a, b] of speech) {
-      const d = t < a ? a - t : t >= b ? t - b + 1 : 0;
-      near = Math.max(near, clamp01(1 - d / DUCK_RAMP));
-    }
-    v *= 1 - (1 - DUCK_LEVEL) * near;
-  }
+  if (item.duckUnderSpeech && speech.length) v *= duckFactor(item.startFrame + f, speech);
   return v;
+}
+
+/** Volume factor at timeline frame `t`: 0.25 inside a range, 1 away from it, ramps in between. */
+export function duckFactor(t: number, ranges: [number, number][]): number {
+  let near = 0;
+  for (const [a, b] of ranges) {
+    const d = t < a ? a - t : t >= b ? t - b + 1 : 0;
+    near = Math.max(near, clamp01(1 - d / DUCK_RAMP));
+  }
+  return 1 - (1 - DUCK_LEVEL) * near;
 }
 
 /**

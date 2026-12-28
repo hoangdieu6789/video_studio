@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '@vs/timeline';
-import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume, loopSegments } from './effects.ts';
+import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume, loopSegments, duckFactor } from './effects.ts';
 
 const item = (effects: VideoItem['effects'], durationFrames = 60): VideoItem => ({
   id: 'i',
@@ -115,5 +115,18 @@ describe('loopSegments', () => {
   it('is one piece when not looping or the length is unknown', () => {
     expect(loopSegments({ ...base, loop: false })).toEqual([{ from: 0, durationFrames: 400, offset: 0 }]);
     expect(loopSegments({ ...base, sourceFrames: 0 })).toEqual([{ from: 0, durationFrames: 400, offset: 0 }]);
+  });
+});
+
+describe('duckFactor', () => {
+  const ranges: [number, number][] = [[100, 160]];
+  it('is 1 away from narration, 0.25 inside, with short ramps', () => {
+    expect(duckFactor(50, ranges)).toBe(1);
+    expect(duckFactor(130, ranges)).toBeCloseTo(0.25);
+    const r = duckFactor(96, ranges);
+    expect(r).toBeGreaterThan(0.25);
+    expect(r).toBeLessThan(1);
+    expect(duckFactor(175, ranges)).toBe(1);
+    expect(duckFactor(10, [])).toBe(1);
   });
 });
