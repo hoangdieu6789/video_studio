@@ -110,7 +110,21 @@ const MIGRATIONS = [
   `UPDATE assets SET origin = 'voice' WHERE kind = 'audio' AND original_path LIKE '%/voice/%';`,
   // Follower counts typed in by hand for platforms without an API (TikTok).
   `CREATE TABLE audience (platform TEXT NOT NULL, day TEXT NOT NULL, followers INTEGER NOT NULL, PRIMARY KEY (platform, day));`,
+  // Per-video retention: YouTube Analytics numbers + "viewed vs swiped away" % typed in from Studio.
+  `CREATE TABLE retention (post_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);`,
 ];
+
+export interface Retention {
+  avgViewPct?: number;
+  avgViewSeconds?: number;
+  subsGained?: number;
+  shares?: number;
+  /** "Viewed" share in YouTube Studio's "viewed vs swiped away" (0..100). */
+  swipePct?: number;
+  /** audienceWatchRatio by elapsedVideoTimeRatio. */
+  curve?: [number, number][];
+  updatedAt?: string;
+}
 
 export interface CustomVoiceRow {
   id: string;
@@ -451,7 +465,26 @@ export function openStore(file: string) {
     },
   };
 
-  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, ...publishingRepos(db, nextSeq), close: () => db.close() };
+  const retention = {
+    /** Merge new numbers into what is stored for the post. */
+    set(postId: string, data: Retention): void {
+      const merged = { ...(retention.get(postId) ?? {}), ...data, updatedAt: now() };
+      db.prepare('INSERT INTO retention (post_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(post_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(
+        postId,
+        JSON.stringify(merged),
+        merged.updatedAt,
+      );
+    },
+    get(postId: string): Retention | null {
+      const r = db.prepare('SELECT data FROM retention WHERE post_id = ?').get(postId) as Row | undefined;
+      return r ? (JSON.parse(r.data as string) as Retention) : null;
+    },
+    all(): Record<string, Retention> {
+      return Object.fromEntries((db.prepare('SELECT post_id, data FROM retention').all() as Row[]).map((r) => [r.post_id as string, JSON.parse(r.data as string) as Retention]));
+    },
+  };
+
+  return { db, assets, projects, voices, jobs, renders, transcripts, chat, audience, retention, ...publishingRepos(db, nextSeq), close: () => db.close() };
 }
 
 export type Store = ReturnType<typeof openStore>;
