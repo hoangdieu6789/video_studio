@@ -61,6 +61,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   Click one clip to see its properties on the right: speed (0.5×-3×, same footage, captions follow),
   volume and mute, fade in / out for sounds, replace with another video or picture (same place),
   and for texts the words, place (top / middle / bottom) and look.
+  Texts on screen can be dragged on the picture (they snap to the middle lines; the export puts
+  them in the same place). Click a word in the Captions row to fix it (several words share its
+  time; empty removes it).
 - **Sales video from a link** (TikTok Shop page): paste a TikTok Shop link (the app tries to read
   the name, picture and price), check the name and commission, and click once: Claude writes a
   short honest script around your clips, the voice reads it, a "🛒 Link in the cart" line is added

@@ -47,6 +47,7 @@ import { HookPanel } from './HookPanel';
 import { VariantsDialog } from './VariantsDialog';
 import { ManualTimeline } from './ManualTimeline';
 import { ClipInspector } from './ClipInspector';
+import { TextDragLayer } from './TextDragLayer';
 import { zoomStep } from '@/lib/timeline-view';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -98,6 +99,8 @@ export function Editor({
   const [pxPerSecond, setPxPerSecond] = useState<number | null>(null);
   const [snap, setSnap] = useState(true);
   const [rate, setRate] = useState(0);
+  // Live preview while a text is dragged on the picture.
+  const [textPreview, setTextPreview] = useState<Project | null>(null);
   const tl = useRef<{ manual: boolean; hasSelection: boolean; split: () => void; del: () => void; zoom: (d: 1 | -1) => void; shuttle: (k: 'j' | 'k' | 'l') => void; cuts: () => number[] }>(null);
 
   const change = useCallback((next: Project, why: string) => {
@@ -206,8 +209,9 @@ export function Editor({
   const inputProps: RenderProps = useMemo(() => {
     const map: RenderProps['assets'] = {};
     for (const a of allAssets) map[a.id] = { url: `/api/assets/${a.id}/file?variant=proxy`, kind: a.kind };
-    return { project, assets: map, durationInFrames: projectDurationFrames(project) };
-  }, [project, allAssets]);
+    const shown = textPreview ?? project;
+    return { project: shown, assets: map, durationInFrames: projectDurationFrames(shown) };
+  }, [project, textPreview, allAssets]);
 
   const renderJob = live.jobs.find((j) => j.type === 'render' && j.payload.projectId === project.id && (j.status === 'queued' || j.status === 'running'));
   const lastJob = live.jobs.find((j) => j.type === 'render' && j.payload.projectId === project.id);
@@ -357,7 +361,7 @@ export function Editor({
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 max-lg:flex-col">
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-black/30 p-6">
-          <div className={`aspect-[9/16] h-full max-w-full overflow-hidden rounded-2xl border border-line bg-black shadow-2xl ${manual ? 'max-h-[46vh]' : 'max-h-[78vh]'}`}>
+          <div className={`aspect-[9/16] h-full max-w-full relative overflow-hidden rounded-2xl border border-line bg-black shadow-2xl ${manual ? 'max-h-[46vh]' : 'max-h-[78vh]'}`}>
             <Player
               ref={playerRef}
               component={Main}
@@ -372,6 +376,7 @@ export function Editor({
               acknowledgeRemotionLicense
               playbackRate={rate === 0 ? 1 : rate}
             />
+            {manual ? <TextDragLayer project={project} playerRef={playerRef} selected={selected} setSelected={setSelected} change={change} onPreview={setTextPreview} /> : null}
           </div>
           <div className="text-xs text-muted tabular-nums">
             {formatDuration((durationFrames / project.fps) * 1000)} · {project.width}×{project.height} · {project.fps} fps

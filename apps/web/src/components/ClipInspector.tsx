@@ -161,14 +161,15 @@ export function ClipInspector({
                   <button
                     key={p}
                     type="button"
-                    aria-pressed={it.position === p}
-                    className={`flex-1 rounded-md px-2 py-1 text-xs ${it.position === p ? 'bg-primary text-on-primary' : 'bg-panel text-muted hover:text-fg'}`}
+                    aria-pressed={it.position === p && it.x === undefined}
+                    className={`flex-1 rounded-md px-2 py-1 text-xs ${it.position === p && it.x === undefined ? 'bg-primary text-on-primary' : 'bg-panel text-muted hover:text-fg'}`}
                     onClick={() => change(setTextProps(project, it.id, { position: p }), 'text position')}
                   >
                     {t(`insp.pos.${p}`)}
                   </button>
                 ))}
               </div>
+              <p className="mt-1 text-xs text-muted">{it.x !== undefined ? t('insp.freePlace', { x: Math.round(it.x), y: Math.round(it.y ?? 50) }) : t('insp.dragHint')}</p>
             </fieldset>
             <label className="block text-sm">
               {t('insp.look')}

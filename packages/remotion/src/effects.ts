@@ -1,4 +1,4 @@
-import type { AudioItem, StyleId, Transition, VisualItem } from '@vs/timeline';
+import type { AudioItem, StyleId, TextItem, Transition, VisualItem } from '@vs/timeline';
 
 /** Pure math for effects so it can be unit-tested without rendering. */
 
@@ -147,4 +147,14 @@ export function loopSegments(item: AudioItem): { from: number; durationFrames: n
     out.push({ from: at, durationFrames: Math.min(item.sourceFrames, item.durationFrames - at), offset: at });
   }
   return out;
+}
+
+/**
+ * Where a text sits on the frame. Presets keep the old places (top edge at 12 / 45 / 80%); a text
+ * dragged on the picture (x / y) is centred on its point. The editor's drag handles use the same rule.
+ */
+export function textBox(item: Pick<TextItem, 'position' | 'x' | 'y'>): { left: string; top: string; shiftY: string } {
+  if (item.x !== undefined && item.y !== undefined) return { left: `${item.x}%`, top: `${item.y}%`, shiftY: '-50%' };
+  const top = item.position === 'top' ? '12%' : item.position === 'center' ? '45%' : '80%';
+  return { left: '50%', top, shiftY: '0%' };
 }

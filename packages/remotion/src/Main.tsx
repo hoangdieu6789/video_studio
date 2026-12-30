@@ -5,7 +5,7 @@ import '@fontsource/be-vietnam-pro/600.css';
 import '@fontsource/be-vietnam-pro/800.css';
 import '@fontsource/be-vietnam-pro/900.css';
 import '@fontsource/roboto-mono/500.css';
-import { audioVolume, coverObjectPosition, duckFactor, loopSegments, gradeFor, playbackRate, transitionStyle, visualTransform } from './effects.ts';
+import { audioVolume, coverObjectPosition, duckFactor, loopSegments, gradeFor, playbackRate, textBox, transitionStyle, visualTransform } from './effects.ts';
 import { Captions } from './Captions.tsx';
 import { SecurityOverlay, Vignette } from './overlays.tsx';
 import type { RenderProps } from './props.ts';
@@ -54,14 +54,16 @@ function TextOverlay({ item }: { item: TextItem }) {
   const f = useCurrentFrame();
   // Fully visible on frame 0 (platforms often use the first frame as the cover), with a small pop.
   const appear = Math.min(1, 0.5 + f / 12);
-  const top = item.position === 'top' ? '12%' : item.position === 'center' ? '45%' : '80%';
+  const box = textBox(item);
   const isHook = item.variant === 'hook';
   return (
-    <AbsoluteFill style={{ alignItems: 'center' }}>
+    <AbsoluteFill>
       <div
         style={{
           position: 'absolute',
-          top,
+          left: box.left,
+          top: box.top,
+          width: 'max-content',
           maxWidth: '86%',
           padding: isHook ? '18px 30px' : '10px 20px',
           borderRadius: 18,
@@ -72,7 +74,7 @@ function TextOverlay({ item }: { item: TextItem }) {
           fontSize: isHook ? 64 : 44,
           lineHeight: 1.15,
           textAlign: 'center',
-          transform: `scale(${0.85 + 0.15 * appear})`,
+          transform: `translate(-50%, ${box.shiftY}) scale(${0.85 + 0.15 * appear})`,
           boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
         }}
       >

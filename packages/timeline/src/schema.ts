@@ -88,6 +88,9 @@ export const TextItemSchema = z.object({
   text: z.string().min(1).max(200),
   position: z.enum(['top', 'center', 'bottom']).default('top'),
   variant: z.enum(['hook', 'label', 'subtitle']).default('hook'),
+  /** Free place (dragged on the picture): centre point in % of the frame. Overrides `position`. */
+  x: z.number().min(0).max(100).optional(),
+  y: z.number().min(0).max(100).optional(),
 });
 
 export const AudioItemSchema = z.object({
