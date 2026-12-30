@@ -46,6 +46,7 @@ import { MusicPanel } from './MusicPanel';
 import { HookPanel } from './HookPanel';
 import { VariantsDialog } from './VariantsDialog';
 import { ManualTimeline } from './ManualTimeline';
+import { ClipInspector } from './ClipInspector';
 import { zoomStep } from '@/lib/timeline-view';
 
 type SaveState = 'saved' | 'saving' | 'error';
@@ -383,6 +384,9 @@ export function Editor({
         </section>
 
         <aside className="w-[380px] shrink-0 space-y-6 overflow-y-auto border-l border-line p-5 max-lg:w-full max-lg:border-t max-lg:border-l-0">
+          {manual && selected.length === 1 ? (
+            <ClipInspector project={project} itemId={selected[0]!} assets={allAssets} change={change} sourceFrames={sourceFrames} onClose={() => setSelected([])} />
+          ) : null}
           <section aria-labelledby="voice-h">
             <h2 id="voice-h" className="label mb-3">
               {t('voice.title')}
