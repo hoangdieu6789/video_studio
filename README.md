@@ -49,6 +49,15 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
 - **Projects**: status on each card (draft / exported / posted on …), filter by posted state,
   versions of a video grouped with "Keep this one" (archives the others, nothing deleted).
   Publish shows only the newest export that still needs posting; the rest are under "More exports".
+- **Manual edit** (editor header): a CapCut-like timeline under the player, next to the AI tools
+  (both change the same video). Text on top, the main video in the middle (thumbnails), voice and
+  music below, captions as their own row. Drag a clip to move it, drag an edge to trim, click the
+  ruler or an empty spot to move the playhead. S splits at the playhead, ⌫ deletes, ↑ / ↓ jump to
+  the previous / next cut, J / K / L play backwards / stop / forwards (press again: faster), = / -
+  zoom. Snap (on by default) sticks to clip edges and the playhead. The main track stays gap-free,
+  clips never overlap (a clip dropped on another goes to a free track), and captions follow the
+  footage they belong to. Every edit is one undo step. Ideas ported from
+  [OpenFilm](https://github.com/openfilm/openfilm)'s timeline (MIT).
 - **Sales video from a link** (TikTok Shop page): paste a TikTok Shop link (the app tries to read
   the name, picture and price), check the name and commission, and click once: Claude writes a
   short honest script around your clips, the voice reads it, a "🛒 Link in the cart" line is added
