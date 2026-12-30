@@ -58,6 +58,9 @@ and the stats/money dashboard work. Next: Gemini voice-over and image-to-video (
   clips never overlap (a clip dropped on another goes to a free track), and captions follow the
   footage they belong to. Every edit is one undo step. Ideas ported from
   [OpenFilm](https://github.com/openfilm/openfilm)'s timeline (MIT).
+  Click one clip to see its properties on the right: speed (0.5×-3×, same footage, captions follow),
+  volume and mute, fade in / out for sounds, replace with another video or picture (same place),
+  and for texts the words, place (top / middle / bottom) and look.
 - **Sales video from a link** (TikTok Shop page): paste a TikTok Shop link (the app tries to read
   the name, picture and price), check the name and commission, and click once: Claude writes a
   short honest script around your clips, the voice reads it, a "🛒 Link in the cart" line is added
