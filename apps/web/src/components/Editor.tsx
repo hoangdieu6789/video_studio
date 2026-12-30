@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Player, type PlayerRef } from '@remotion/player';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Keyboard, Layers, Loader2, Redo2, Scissors, Send, ShieldAlert, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Keyboard, Layers, Loader2, Redo2, Scissors, Send, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, Undo2, Wand2 } from 'lucide-react';
 import type { Account, Asset, RenderRow } from '@vs/core';
 import {
   STYLE_IDS,
@@ -12,6 +12,12 @@ import {
   canUndo,
   commit,
   createHistory,
+  cutPoints,
+  deleteItems,
+  nextCut,
+  remapCaptions,
+  shuttleRate,
+  splitAt,
   getHook,
   moveClip,
   projectDurationFrames,
@@ -39,6 +45,8 @@ import { shortcutFor } from '@/lib/shortcuts';
 import { MusicPanel } from './MusicPanel';
 import { HookPanel } from './HookPanel';
 import { VariantsDialog } from './VariantsDialog';
+import { ManualTimeline } from './ManualTimeline';
+import { zoomStep } from '@/lib/timeline-view';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -75,6 +83,21 @@ export function Editor({
   const [showVariants, setShowVariants] = useState(false);
   const live = useLive();
   const first = useRef(true);
+  // Manual (CapCut-like) mode: a timeline under the player. Remembered per browser.
+  const [manual, setManual] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setManual(localStorage.getItem('vs.editorMode') === 'manual'), 0);
+    return () => clearTimeout(id);
+  }, []);
+  const toggleManual = () => {
+    localStorage.setItem('vs.editorMode', manual ? 'ai' : 'manual');
+    setManual(!manual);
+  };
+  const [selected, setSelected] = useState<string[]>([]);
+  const [pxPerSecond, setPxPerSecond] = useState<number | null>(null);
+  const [snap, setSnap] = useState(true);
+  const [rate, setRate] = useState(0);
+  const tl = useRef<{ manual: boolean; hasSelection: boolean; split: () => void; del: () => void; zoom: (d: 1 | -1) => void; shuttle: (k: 'j' | 'k' | 'l') => void; cuts: () => number[] }>(null);
 
   const change = useCallback((next: Project, why: string) => {
     setNote(why);
@@ -111,6 +134,9 @@ export function Editor({
       if (!cut) return;
       // Space on a focused button should still press the button.
       if (cut === 'playPause' && tag === 'BUTTON') return;
+      const m = tl.current;
+      if (['split', 'delete', 'prevCut', 'nextCut', 'zoomIn', 'zoomOut'].includes(cut) && !m?.manual) return;
+      if (cut === 'delete' && !m?.hasSelection) return;
       e.preventDefault();
       const player = playerRef.current;
       const fps = history.present.fps;
@@ -121,7 +147,28 @@ export function Editor({
         case 'redo':
           return setHistory((h) => redo(h));
         case 'playPause':
+          m?.shuttle('k');
           return player?.toggle();
+        case 'split':
+          return m?.split();
+        case 'delete':
+          return m?.del();
+        case 'prevCut':
+        case 'nextCut': {
+          const n = player && m ? nextCut(m.cuts(), player.getCurrentFrame(), cut === 'nextCut' ? 1 : -1) : null;
+          return n !== null && player?.seekTo(n);
+        }
+        case 'shuttleBack':
+          return m?.shuttle('j');
+        case 'shuttleStop':
+          m?.shuttle('k');
+          return player?.pause();
+        case 'shuttleForward':
+          return m?.shuttle('l');
+        case 'zoomIn':
+          return m?.zoom(1);
+        case 'zoomOut':
+          return m?.zoom(-1);
         case 'stepBack':
           return seek(-1);
         case 'stepForward':
@@ -206,6 +253,44 @@ export function Editor({
     if (!res.ok) setError(t('common.error', { msg: (await res.json()).error }));
   }
 
+  const sourceFrames = useCallback(
+    (assetId: string) => {
+      const a = byId.get(assetId);
+      return a?.durationMs ? Math.floor((a.durationMs / 1000) * project.fps) : undefined;
+    },
+    [byId, project.fps],
+  );
+  /** S: split the selected clips under the playhead; else (like CapCut) the main clip under it. */
+  const splitNow = () => {
+    const f = playerRef.current?.getCurrentFrame() ?? 0;
+    const inside = (i: { startFrame: number; durationFrames: number }) => f > i.startFrame && f < i.startFrame + i.durationFrames;
+    const picked = project.tracks.flatMap((tr) => tr.items).filter((i) => selected.includes(i.id) && inside(i));
+    const under = (project.tracks.find((tr) => tr.kind === 'video')?.items ?? []).filter(inside);
+    let next = project;
+    for (const i of picked.length ? picked : under) next = splitAt(next, i.id, f).project;
+    if (next !== project) change(next, 'split');
+  };
+  const deleteNow = () => {
+    if (!selected.length) return;
+    change(remapCaptions(project, deleteItems(project, selected)), 'delete');
+    setSelected([]);
+  };
+  useEffect(() => {
+    tl.current = {
+      manual,
+      hasSelection: selected.length > 0,
+      split: splitNow,
+      del: deleteNow,
+      cuts: () => cutPoints(project),
+      zoom: (d) => setPxPerSecond((v) => zoomStep(v ?? 60, d)),
+      shuttle: (k) => {
+        const r = shuttleRate(rate, k);
+        setRate(r);
+        if (r !== 0) playerRef.current?.play();
+      },
+    };
+  });
+
   useEffect(() => {
     actions.current = {
       save: () => {
@@ -245,6 +330,9 @@ export function Editor({
             <Layers size={16} aria-hidden /> <span className="max-xl:hidden">{t('variants.title')}</span>
           </Link>
         ) : null}
+        <button type="button" className={`btn-ghost px-3 ${manual ? 'text-primary' : ''}`} aria-pressed={manual} onClick={toggleManual} title={t('tl.modeHint')}>
+          <SlidersHorizontal size={16} aria-hidden /> <span className="max-xl:hidden">{t('tl.mode')}</span>
+        </button>
         <button type="button" className="btn-ghost px-3" onClick={() => setShowKeys(true)} aria-label={t('keys.title')} title={t('keys.title') + ' (?)'}>
           <Keyboard size={16} aria-hidden />
         </button>
@@ -265,9 +353,10 @@ export function Editor({
         </p>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 max-lg:flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 max-lg:flex-col">
         <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-black/30 p-6">
-          <div className="aspect-[9/16] h-full max-h-[78vh] max-w-full overflow-hidden rounded-2xl border border-line bg-black shadow-2xl">
+          <div className={`aspect-[9/16] h-full max-w-full overflow-hidden rounded-2xl border border-line bg-black shadow-2xl ${manual ? 'max-h-[46vh]' : 'max-h-[78vh]'}`}>
             <Player
               ref={playerRef}
               component={Main}
@@ -280,6 +369,7 @@ export function Editor({
               controls
               loop
               acknowledgeRemotionLicense
+              playbackRate={rate === 0 ? 1 : rate}
             />
           </div>
           <div className="text-xs text-muted tabular-nums">
@@ -500,6 +590,26 @@ export function Editor({
             {posting ? <PostSheet render={{ id: posting.id, projectId: project.id, projectName: project.name, lang: project.captions?.lang ?? 'en' }} accounts={accounts} onClose={() => setPosting(null)} /> : null}
           </section>
         </aside>
+        </div>
+        {manual ? (
+          <div className="h-[34vh] min-h-[200px] shrink-0">
+            <ManualTimeline
+              project={project}
+              playerRef={playerRef}
+              change={change}
+              sourceFrames={sourceFrames}
+              assetName={(id) => byId.get(id)?.name ?? id}
+              selected={selected}
+              setSelected={setSelected}
+              pxPerSecond={pxPerSecond}
+              setPxPerSecond={setPxPerSecond}
+              snap={snap}
+              setSnap={setSnap}
+              onSplit={splitNow}
+              onDelete={deleteNow}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );

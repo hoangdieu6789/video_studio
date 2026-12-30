@@ -1,4 +1,24 @@
-export type Shortcut = 'playPause' | 'stepBack' | 'stepForward' | 'jumpBack' | 'jumpForward' | 'undo' | 'redo' | 'save' | 'export' | 'help';
+export type Shortcut =
+  | 'playPause'
+  | 'stepBack'
+  | 'stepForward'
+  | 'jumpBack'
+  | 'jumpForward'
+  | 'undo'
+  | 'redo'
+  | 'save'
+  | 'export'
+  | 'help'
+  // Manual timeline (CapCut / OpenFilm style).
+  | 'split'
+  | 'delete'
+  | 'prevCut'
+  | 'nextCut'
+  | 'shuttleBack'
+  | 'shuttleStop'
+  | 'shuttleForward'
+  | 'zoomIn'
+  | 'zoomOut';
 
 export interface KeyInput {
   key: string;
@@ -22,6 +42,16 @@ export function shortcutFor(e: KeyInput): Shortcut | null {
   if (e.key === 'ArrowLeft') return e.shiftKey ? 'jumpBack' : 'stepBack';
   if (e.key === 'ArrowRight') return e.shiftKey ? 'jumpForward' : 'stepForward';
   if (e.key === '?') return 'help';
+  if (e.key === 'ArrowUp') return 'prevCut';
+  if (e.key === 'ArrowDown') return 'nextCut';
+  if (e.key === 'Backspace' || e.key === 'Delete') return 'delete';
+  if (e.key === '=' || e.key === '+') return 'zoomIn';
+  if (e.key === '-') return 'zoomOut';
+  if (e.shiftKey) return null;
+  if (k === 's') return 'split';
+  if (k === 'j') return 'shuttleBack';
+  if (k === 'k') return 'shuttleStop';
+  if (k === 'l') return 'shuttleForward';
   return null;
 }
 
@@ -37,4 +67,13 @@ export const SHORTCUT_KEYS: { id: Shortcut; keys: string }[] = [
   { id: 'save', keys: '⌘ S' },
   { id: 'export', keys: '⌘ E' },
   { id: 'help', keys: '?' },
+  { id: 'split', keys: 'S' },
+  { id: 'delete', keys: '⌫' },
+  { id: 'prevCut', keys: '↑' },
+  { id: 'nextCut', keys: '↓' },
+  { id: 'shuttleBack', keys: 'J' },
+  { id: 'shuttleStop', keys: 'K' },
+  { id: 'shuttleForward', keys: 'L' },
+  { id: 'zoomIn', keys: '=' },
+  { id: 'zoomOut', keys: '-' },
 ];
