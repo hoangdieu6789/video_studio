@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replaceAsset, setClipSpeed, setFades, setItemVolume, setTextProps } from './clip-props.ts';
+import { placeText, replaceAsset, setClipSpeed, setFades, setItemVolume, setTextProps } from './clip-props.ts';
 import { audioDefaults, parseProject, type Project } from './schema.ts';
 
 function proj(): Project {
@@ -70,5 +70,19 @@ describe('setTextProps', () => {
     const p = setTextProps(proj(), 't', { text: 'Wait for it', position: 'center', variant: 'label' });
     expect(item(p, 't')).toMatchObject({ text: 'Wait for it', position: 'center', variant: 'label' });
     expect(item(setTextProps(proj(), 't', { text: '   ' }), 't')).toMatchObject({ text: 'Hi' });
+  });
+});
+
+describe('placeText', () => {
+  it('puts a text anywhere on the picture (% of the frame), kept inside, snapping to the middle lines', () => {
+    expect(item(placeText(proj(), 't', 30, 70), 't')).toMatchObject({ x: 30, y: 70 });
+    expect(item(placeText(proj(), 't', 51.5, 48.8), 't')).toMatchObject({ x: 50, y: 50 });
+    expect(item(placeText(proj(), 't', -10, 120), 't')).toMatchObject({ x: 5, y: 95 });
+  });
+  it('picking Top / Middle / Bottom again drops the free place', () => {
+    const p = setTextProps(placeText(proj(), 't', 30, 70), 't', { position: 'bottom' });
+    expect(item(p, 't')).toMatchObject({ position: 'bottom' });
+    expect(item(p, 't')).not.toHaveProperty('x');
+    expect(item(p, 't')).not.toHaveProperty('y');
   });
 });

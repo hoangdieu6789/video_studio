@@ -81,6 +81,22 @@ export function setTextProps(project: Project, id: string, patch: Partial<Pick<T
     if (it.type !== 'text') return null;
     const text = patch.text === undefined ? it.text : patch.text.trim().slice(0, 200);
     if (!text) return null;
-    return { ...it, ...patch, text };
+    const out: TextItem = { ...it, ...patch, text };
+    // Picking a preset place again drops the free (dragged) place.
+    if (patch.position) {
+      delete out.x;
+      delete out.y;
+    }
+    return out;
   });
+}
+
+/** Snap distance to the middle lines, in % of the frame. */
+const TEXT_SNAP = 2.5;
+const clampPct = (v: number) => Math.min(95, Math.max(5, v));
+const snapMid = (v: number) => (Math.abs(v - 50) <= TEXT_SNAP ? 50 : Math.round(v * 10) / 10);
+
+/** Put a text anywhere on the picture: its centre at x% / y% of the frame (kept inside, snaps to the middle). */
+export function placeText(project: Project, id: string, x: number, y: number): Project {
+  return edit(project, id, (it) => (it.type === 'text' ? { ...it, x: snapMid(clampPct(x)), y: snapMid(clampPct(y)) } : null));
 }

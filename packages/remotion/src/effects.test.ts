@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VideoItem } from '@vs/timeline';
-import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume, loopSegments, duckFactor } from './effects.ts';
+import { visualTransform, transitionStyle, gradeFor, coverObjectPosition, audioVolume, loopSegments, duckFactor, textBox } from './effects.ts';
 
 const item = (effects: VideoItem['effects'], durationFrames = 60): VideoItem => ({
   id: 'i',
@@ -128,5 +128,16 @@ describe('duckFactor', () => {
     expect(r).toBeLessThan(1);
     expect(duckFactor(175, ranges)).toBe(1);
     expect(duckFactor(10, [])).toBe(1);
+  });
+});
+
+describe('textBox', () => {
+  const base = { id: 't', type: 'text' as const, text: 'Hi', startFrame: 0, durationFrames: 30, variant: 'hook' as const };
+  it('keeps the old places for Top / Middle / Bottom (top edge at 12 / 45 / 80%)', () => {
+    expect(textBox({ ...base, position: 'top' })).toEqual({ left: '50%', top: '12%', shiftY: '0%' });
+    expect(textBox({ ...base, position: 'bottom' })).toEqual({ left: '50%', top: '80%', shiftY: '0%' });
+  });
+  it('a dragged text is centred on its point', () => {
+    expect(textBox({ ...base, position: 'top', x: 30, y: 70 })).toEqual({ left: '30%', top: '70%', shiftY: '-50%' });
   });
 });
