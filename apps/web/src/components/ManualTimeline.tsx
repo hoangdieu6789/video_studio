@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { PlayerRef } from '@remotion/player';
 import { Magnet, Maximize2, Mic, Music, Scissors, Trash2, Type, Video, Volume2, ZoomIn, ZoomOut } from 'lucide-react';
-import { moveItem, projectDurationFrames, remapCaptions, snapFrame, snapTargets, trimEdge, type Item, type Project } from '@vs/timeline';
+import { editCaptionPage, moveItem, projectDurationFrames, remapCaptions, snapFrame, snapTargets, trimEdge, type Item, type Project } from '@vs/timeline';
 import { useT } from '@/lib/i18n/client';
 import { dragLifted, fitPxPerSecond, frameAtX, lanesOf, rulerStep, xOfFrame, zoomStep, type LaneRole } from '@/lib/timeline-view';
 
@@ -70,6 +70,9 @@ export function ManualTimeline(props: ManualTimelineProps) {
   const [width, setWidth] = useState(0);
   const [frame, setFrame] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
+  // The caption word being edited (index into project.captions.words).
+  const [wordIdx, setWordIdx] = useState<number | null>(null);
+  const word = wordIdx === null ? undefined : project.captions?.words[wordIdx];
   // "Fit" is worked out once (on open, or when Fit is pressed) and then kept, so clips do not
   // change size under the hand after every edit.
   const fit = fitPxPerSecond(total, fps, Math.max(200, width - HEAD_W - 24));
@@ -182,6 +185,11 @@ export function ManualTimeline(props: ManualTimelineProps) {
   const marks = Array.from({ length: Math.floor(total / fps / step) + 2 }, (_, i) => i * step);
   const label = (it: Item) => (it.type === 'text' ? it.text : props.assetName(it.assetId));
   const btn = 'btn-ghost min-h-8 px-2 text-xs';
+  const setWord = (text: string) => {
+    if (wordIdx === null || !project.captions) return;
+    change({ ...project, captions: { ...project.captions, words: editCaptionPage(project.captions.words, wordIdx, 1, text) } }, text.trim() ? 'caption word' : 'remove caption word');
+    if (!text.trim()) setWordIdx(null);
+  };
 
   return (
     <section aria-label={t('tl.title')} className="flex min-h-0 flex-col border-t border-line bg-panel">
@@ -196,6 +204,27 @@ export function ManualTimeline(props: ManualTimelineProps) {
         <button type="button" className={`${btn} ${snap ? 'text-primary' : ''}`} aria-pressed={snap} onClick={() => props.setSnap(!snap)} title={t('tl.snap')}>
           <Magnet size={14} aria-hidden /> {t('tl.snap')}
         </button>
+        {word ? (
+          <span className="flex items-center gap-1 rounded-lg bg-card px-2 py-0.5 text-xs">
+            <label className="flex items-center gap-1">
+              {t('tl.word')}
+              <input
+                key={`${wordIdx}:${word.text}`}
+                defaultValue={word.text}
+                autoFocus
+                className="w-40 rounded border border-line bg-panel px-2 py-1 text-xs outline-none focus:border-primary"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') setWord(e.currentTarget.value);
+                  if (e.key === 'Escape') setWordIdx(null);
+                }}
+                onBlur={(e) => e.currentTarget.value !== word.text && setWord(e.currentTarget.value)}
+              />
+            </label>
+            <button type="button" className="rounded p-1 text-muted hover:text-danger" onClick={() => setWord('')} aria-label={t('tl.wordRemove')} title={t('tl.wordRemove')}>
+              <Trash2 size={12} aria-hidden />
+            </button>
+          </span>
+        ) : null}
         <span className="ml-auto text-xs text-muted max-md:hidden">{t('tl.hint')}</span>
         <button type="button" className={btn} onClick={() => props.setPxPerSecond(zoomStep(pps, -1))} aria-label={t('tl.zoomOut')} title={`${t('tl.zoomOut')} (-)`}>
           <ZoomOut size={14} aria-hidden />
@@ -296,7 +325,17 @@ export function ManualTimeline(props: ManualTimelineProps) {
                 {(drag?.preview ? remapCaptions(project, drag.preview) : project).captions!.words.map((w, i) => (
                   <span
                     key={i}
-                    className="absolute top-1 bottom-1 overflow-hidden rounded-sm bg-fg/10 px-0.5 text-[9px] leading-[14px] text-muted"
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={wordIdx === i}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      setWordIdx(i);
+                      const f = Math.round((w.startMs / 1000) * fps);
+                      playerRef.current?.seekTo(f);
+                      setFrame(f);
+                    }}
+                    className={`absolute top-1 bottom-1 cursor-pointer overflow-hidden rounded-sm px-0.5 text-[9px] leading-[14px] ${wordIdx === i ? 'bg-primary text-on-primary' : 'bg-fg/10 text-muted hover:bg-fg/20'}`}
                     style={{
                       left: (w.startMs / 1000) * pps,
                       width: Math.max(2, ((w.endMs - w.startMs) / 1000) * pps),
