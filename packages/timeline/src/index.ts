@@ -13,3 +13,4 @@ export * from './hook.ts';
 export * from './compilation.ts';
 export * from './narration.ts';
 export * from './product-cta.ts';
+export * from './manual.ts';
